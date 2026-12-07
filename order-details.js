@@ -42,11 +42,11 @@ async function submitDetailedOrder(e){
   const old=detailEditingId?order(detailEditingId):null;if(detailEditingId&&(!old||old.cancelled))throw Error('Đơn không còn tồn tại hoặc đã hủy');
   if(state.orders.some(o=>o.id!==detailEditingId&&normalizeName(o.code)===normalizeName(code)))throw Error('Mã đơn đã tồn tại');
   const created=String(f.get('created')||''),due=String(f.get('due')||'');if(!created||excelDate(created)!==created||(due&&excelDate(due)!==due))throw Error('Ngày không hợp lệ');
-  const totals=detailValidate(detailDraft),amount=Math.round(totals.grandTotal);if(!Number.isSafeInteger(amount))throw Error('Tổng tiền quá lớn');
+  const totals=detailValidate(detailDraft),amount=old?.monthExcelVersion===1?totals.grandTotal:Math.round(totals.grandTotal);if(!Number.isFinite(amount)||amount<0||amount>Number.MAX_SAFE_INTEGER)throw Error('Tổng tiền quá lớn');
   if(old&&amount<paid(old.id))throw Error('Tổng đơn thấp hơn số đã thu');
   const pt=workshopResolvePartner(f,'customer'),now=new Date().toISOString();
   const rows=detailDraft.items.map((x,i)=>({...structuredClone(x),index:i+1,name:x.name.trim(),unitPrice:Number(x.unitPrice),unit:x.type==='manual'?x.unit:DETAIL_TYPES[x.type][1],quantity:detailQty(x),amount:detailQty(x)*Number(x.unitPrice),sizes:x.sizes.map(z=>({...z,count:Number(z.count),widthMm:z.widthMm===''?'':Number(z.widthMm),heightMm:z.heightMm===''?'':Number(z.heightMm)}))}));
-  const record={...old,...(old?.quoteTransferId?{quoteOriginalItems:old.quoteOriginalItems||structuredClone(old.quoteItems),quoteOriginalTotals:old.quoteOriginalTotals||structuredClone(old.quoteTotals)}:{}),id:detailEditingId||id(),partnerId:pt.id,code,title:rows.map(x=>x.name).slice(0,2).join(' · ')+(rows.length>2?'…':''),amount,created,due,note:String(f.get('note')||''),quoteItems:rows,quoteTotals:totals,detailSchemaVersion:1,updatedAt:now};
+  const record={...old,...(old?.quoteTransferId?{quoteOriginalItems:old.quoteOriginalItems||structuredClone(old.quoteItems),quoteOriginalTotals:old.quoteOriginalTotals||structuredClone(old.quoteTotals)}:{}),id:detailEditingId||id(),partnerId:pt.id,code,title:old?.monthExcelVersion===1?old.title:rows.map(x=>x.name).slice(0,2).join(' · ')+(rows.length>2?'…':''),amount,created,due,note:String(f.get('note')||''),quoteItems:rows,quoteTotals:totals,detailSchemaVersion:1,updatedAt:now};
   if(old)state.orders=state.orders.map(o=>o.id===old.id?record:o);else state.orders.push(record);
   if(!await commit())state=before;else{closeModal(true);detailSnapshot=JSON.stringify(state);toast('Đã lưu đơn hàng chi tiết')}
  }catch(err){state=before;alert('Chưa lưu đơn; dữ liệu cũ được giữ nguyên. '+err.message)}
@@ -74,3 +74,4 @@ function exportDetailedOrderPNG(oid){
 }
 
 function detailDuplicateItem(i){modalHasUnsavedInput=true;if(!detailDraft?.items[i])return;if(detailDraft.items.length>=300)return alert('Đơn tối đa 300 hạng mục');const x=structuredClone(detailDraft.items[i]);x.name=x.name+' – Bản sao';detailDraft.items.splice(i+1,0,x);detailDraw()}
+

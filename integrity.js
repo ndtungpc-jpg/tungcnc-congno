@@ -50,7 +50,7 @@ function integrityReport(source){
      if(t.discount>t.subtotal||t.vatPercent>100)errors.push(label+': giảm giá/VAT không hợp lệ');
      if(allAmounts&&!close(subtotal,t.subtotal))errors.push(label+': tổng hạng mục không khớp tiền hàng');
      const base=t.subtotal-t.discount+t.shipping;if(!close(base*t.vatPercent/100,t.vatAmount)||!close(base+t.vatAmount,t.grandTotal))errors.push(label+': giảm giá/vận chuyển/VAT không khớp');
-     if(valid&&Math.round(t.grandTotal)!==o.amount)errors.push(label+': tổng chi tiết không khớp giá trị đơn');
+     if(valid&&(o.monthExcelVersion===1?!close(t.grandTotal,o.amount):Math.round(t.grandTotal)!==o.amount))errors.push(label+': tổng chi tiết không khớp giá trị đơn');
     }
    }
   }
@@ -70,3 +70,4 @@ async function showIntegrityReport(){
  modal('Đối soát dữ liệu · Chỉ đọc',`<p>Kho: ${esc(r.storageMode)} · Lần ghi: ${esc(r.revision??'Không rõ')}</p><p>Khách/NCC: <b>${s.partners}</b> · Đơn: <b>${s.orders}</b> · Thu/chi: <b>${s.payments}</b></p><p>Phải thu: <b>${amount(s.receivable)}</b> · Phải trả: <b>${amount(s.payable)}</b></p><p>Lỗi: <b>${r.errors.length}</b> · Cảnh báo: <b>${r.warnings.length}</b></p>${r.errors.length?'<h3>Lỗi cần đối chiếu</h3><ul>'+r.errors.slice(0,100).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''}${r.warnings.length?'<h3>Cảnh báo</h3><ul>'+r.warnings.slice(0,100).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':''}<p class="hint">Chỉ đọc: không tự sửa, không xóa và không chuyển đổi dữ liệu. Báo cáo không thay thế bản sao lưu JSON.</p><div class="actions"><button class="btn" data-integrity-readonly onclick="exportIntegrityReport()">Tải báo cáo</button><button class="btn" data-integrity-readonly onclick="closeModal()">Đóng</button></div>`);
 }
 async function exportIntegrityReport(){download('TungGiang_DoiSoat_v2.1.4_'+today()+'.json',JSON.stringify(await currentIntegrityReport(),null,2),'application/json')}
+
