@@ -65,6 +65,13 @@ function restore(s,tid){
  if(t.kind==='orders'){
   if(!s.partners.some(p=>p.id===r.partnerId))throw Error('Khôi phục đối tác trước');
   if(r.code&&s.orders.some(o=>o.code===r.code))throw Error('Mã đơn đã được sử dụng');
+  const norm=v=>String(v??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');
+  if(!r.cancelled&&s.orders.some(o=>!o.cancelled&&(
+   (r.quoteTransferId&&o.quoteTransferId===r.quoteTransferId)||
+   (r.quoteDirectFingerprint&&o.quoteDirectFingerprint===r.quoteDirectFingerprint)||
+   (r.quoteSourceCode&&norm(o.quoteSourceCode)===norm(r.quoteSourceCode)&&(!!r.quoteDirectFingerprint||!!o.quoteDirectFingerprint||o.partnerId===r.partnerId))||
+   (r.quoteContentFingerprint&&o.partnerId===r.partnerId&&o.quoteContentFingerprint===r.quoteContentFingerprint)
+  )))throw Error('Báo giá đã có đơn còn hiệu lực. Không khôi phục đơn cũ để tránh tính công nợ hai lần.');
  }
  if(t.kind==='payments'){
   const o=s.orders.find(o=>o.id===r.orderId);if(!o)throw Error('Khôi phục đơn hàng trước');

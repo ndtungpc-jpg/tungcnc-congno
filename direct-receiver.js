@@ -15,7 +15,7 @@ window.addEventListener('message',async e=>{
   if(pendingQuoteTransfer||document.querySelector('#modal.open'))throw Error('Đang có biểu mẫu chưa đóng. Hãy hoàn tất rồi chuyển lại.');
   const digest=await tgQuoteDigest(m.payload);if(m.payload.transferId!=='tgq-v1-'+digest)throw Error('Mã chuyển không khớp dấu vân tay nội dung');
   const data=validateQuoteTransfer(m.payload);
-  const old=committed.orders.find(o=>o.quoteTransferId===data.transferId||o.quoteDirectFingerprint===digest||(data.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(data.source.quoteCode)));
+  const old=committed.orders.find(o=>quoteOrderBlocksImport(o)&&(o.quoteTransferId===data.transferId||o.quoteDirectFingerprint===digest||(data.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(data.source.quoteCode))));
   if(old){directReply(c,'duplicate',{transferId:data.transferId,orderId:old.id});directConnection=null;alert('Báo giá này đã được nhập vào Công Nợ. Không tạo thêm đơn trùng. Vui lòng mở đơn đã có để đối chiếu.');return;}
   if(m.type==='queue-quote'){
    const result=await addQuoteToInbox(m.payload,{idempotent:true});
@@ -29,7 +29,7 @@ window.addEventListener('message',async e=>{
  }catch(err){directReply(c,'error',{message:String(err.message).slice(0,300)});directConnection=null;}
 });
 const directOriginalConfirm=confirmQuoteTransfer;
-confirmQuoteTransfer=async function(){const c=directConnection;if(!c||pendingQuoteTransfer?.data.transferId!==c.transferId)return directOriginalConfirm();directConfirming=true;try{await directOriginalConfirm();const order=committed.orders.find(o=>o.quoteTransferId===c.transferId);if(order){directReply(c,'saved',{transferId:c.transferId,orderId:order.id});directConnection=null;}else directReply(c,'error',{message:'Chưa lưu được đơn. Hãy kiểm tra lỗi tại Công Nợ.'});}finally{directConfirming=false;}};
+confirmQuoteTransfer=async function(){const c=directConnection;if(!c||pendingQuoteTransfer?.data.transferId!==c.transferId)return directOriginalConfirm();directConfirming=true;try{await directOriginalConfirm();const order=committed.orders.find(o=>!o.cancelled&&o.quoteTransferId===c.transferId);if(order){directReply(c,'saved',{transferId:c.transferId,orderId:order.id});directConnection=null;}else directReply(c,'error',{message:'Chưa lưu được đơn. Hãy kiểm tra lỗi tại Công Nợ.'});}finally{directConfirming=false;}};
 const directOriginalQueue=queuePendingQuoteTransfer;
 queuePendingQuoteTransfer=async function(){
  const c=directConnection;if(!c||pendingQuoteTransfer?.data.transferId!==c.transferId)return directOriginalQueue();

@@ -34,9 +34,10 @@ async function quoteFingerprint(d){
  const content=JSON.stringify({source:d.source,items:d.items,totals:d.totals});
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }
+function quoteOrderBlocksImport(o){return !o.cancelled||state.payments.some(p=>p.orderId===o.id);}
 function quoteAlreadyImported(d,fingerprint,partnerId=''){
  const code=normalizeName(d.source.quoteCode),customer=normalizeName(d.customer.name);
- return state.orders.some(o=>o.quoteTransferId===d.transferId||((partnerId?o.partnerId===partnerId:normalizeName(partner(o.partnerId)?.name||'')===customer)&&((code&&normalizeName(o.quoteSourceCode)===code)||o.quoteContentFingerprint===fingerprint)));
+ return state.orders.some(o=>quoteOrderBlocksImport(o)&&(o.quoteTransferId===d.transferId||((partnerId?o.partnerId===partnerId:normalizeName(partner(o.partnerId)?.name||'')===customer)&&((code&&normalizeName(o.quoteSourceCode)===code)||(fingerprint&&o.quoteContentFingerprint===fingerprint)))));
 }
 async function previewQuoteTransfer(e,inboxEntry=null){
  const serial=++quotePreviewSerial,file=e?.target.files?.[0];if(e)e.target.value='';pendingQuoteTransfer=null;if(!file&&!inboxEntry)return;
@@ -51,7 +52,7 @@ async function previewQuoteTransfer(e,inboxEntry=null){
   if(d.transferId.startsWith('tgq-v1-')){
    directFingerprint=inboxEntry?d.transferId.slice(7):await tgQuoteDigest(raw);
    if(!/^[0-9a-f]{64}$/.test(directFingerprint)||d.transferId!=='tgq-v1-'+directFingerprint)throw Error('Mã chuyển không khớp nội dung');
-   if(state.orders.some(o=>o.quoteDirectFingerprint===directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode))))throw Error('Báo giá này đã được nhập; không tạo đơn mới');
+   if(state.orders.some(o=>quoteOrderBlocksImport(o)&&(o.quoteDirectFingerprint===directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode)))))throw Error('Báo giá này đã được nhập; không tạo đơn mới');
   }
   if(serial!==quotePreviewSerial)return;
   if(quoteAlreadyImported(d,fingerprint))throw Error('Báo giá này đã được nhập (trùng mã chuyển, mã báo giá hoặc nội dung).');
@@ -81,7 +82,7 @@ async function confirmQuoteTransfer(){
   const chosen=selection==='__new_quote_customer__'?'':selection;
   const bundleTitle=quoteBundleTitle(document.getElementById('quoteTransferBundle')?.value??d.source.bundleName);
   if(chosen&&!state.partners.some(p=>p.id===chosen&&p.type==='customer'))throw Error('Khách hàng được chọn không còn tồn tại');
-  if((pending.directFingerprint&&state.orders.some(o=>o.quoteDirectFingerprint===pending.directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode))))||quoteAlreadyImported(d,pending.fingerprint,chosen))throw Error('Báo giá đã được nhập; không tạo đơn trùng');
+  if((pending.directFingerprint&&state.orders.some(o=>quoteOrderBlocksImport(o)&&(o.quoteDirectFingerprint===pending.directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode)))))||quoteAlreadyImported(d,pending.fingerprint,chosen))throw Error('Báo giá đã được nhập; không tạo đơn trùng');
   const now=new Date().toISOString(),batchId=id(),snapshot=structuredClone(before);delete snapshot.recovery;
   state.recovery.push({id:batchId,at:now,data:snapshot,source:'quote-transfer',summary:'Trước khi nhập báo giá '+(d.source.quoteCode||d.transferId)});
   let pid=chosen;if(!pid){pid=id();state.partners.push({id:pid,name:d.customer.name,type:'customer',phone:d.customer.phone,note:'Tạo từ Báo Giá Nhanh'})}
