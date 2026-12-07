@@ -291,7 +291,7 @@ function updatePayInfo(){const o=order($('#payOrder').value);$('#payInfo').textC
 async function submitPayment(e,pid){e.preventDefault();if(saving||!ready)return;const f=new FormData(e.target),p={...(pid?state.payments.find(x=>x.id===pid):{}),id:pid||id(),orderId:f.get('orderId'),date:f.get('date'),amount:num(f.get('amount')),method:f.get('method'),note:f.get('note').trim()};if(!Number.isFinite(p.amount)||p.amount>Number.MAX_SAFE_INTEGER||p.amount<=0)return alert('Số tiền phải lớn hơn 0');if(excelDate(p.date)!==p.date)return alert('Ngày thu / chi không hợp lệ');const o=order(p.orderId);if(!o||o.cancelled)return alert('Đơn không tồn tại hoặc đã hủy');if(!pid&&state.payments.some(x=>x.orderId===p.orderId&&x.amount===p.amount&&x.date===p.date&&String(x.method||'')===String(p.method||'')&&String(x.note||'')===p.note)&&!confirm('Đã có giao dịch giống đơn, ngày, số tiền và nội dung. Chỉ tiếp tục nếu đây là lần thu/chi riêng biệt.'))return;const existing=pid?state.payments.find(x=>x.id===pid):null,available=balance(o)+(existing?.orderId===p.orderId?existing.amount:0);if(p.amount>available)return alert('Số tiền vượt quá công nợ còn lại: '+money(available));if(!pid)p.enteredAt=new Date().toISOString();p.updatedAt=new Date().toISOString();if(pid)state.payments=state.payments.map(x=>x.id===pid?p:x);else state.payments.push(p);if(await commit())closeModal(true)}
 async function moveToTrash(kind,rid){
  if(!confirm('Chuyển vào Thùng rác? Công nợ sẽ tính lại; có thể khôi phục sau.'))return;
- try{TGSafety.trash(state,kind,rid,{id:id(),at:new Date().toISOString(),device:deviceId});await commit()}catch(err){alert(err.message)}
+ try{TGSafety.trash(state,kind,rid,{id:id(),at:new Date().toISOString(),device:deviceId});return await commit()}catch(err){alert(err.message);return false}
 }
 async function removePartner(pid){return moveToTrash('partners',pid)}
 async function restoreTrash(tid){
@@ -305,9 +305,9 @@ async function cancelOrder(oid){
  if(state.payments.some(p=>p.orderId===oid))return alert('Đơn đã có giao dịch thanh toán. Cần đối chiếu/hoàn tác giao dịch trước khi hủy.');
  if(!confirm('HỦY ĐƠN '+o.code+'? Đơn sẽ không còn tính vào công nợ nhưng vẫn lưu lịch sử.'))return;
  o.cancelled=true;o.cancelledAt=new Date().toISOString();o.updatedAt=o.cancelledAt;
- await commit();
+ if(await commit()){closeModal(true);toast('Đã hủy đơn. Không còn tính vào công nợ.');}
 }
-async function removeOrder(oid){return moveToTrash('orders',oid)}
+async function removeOrder(oid){if(await moveToTrash('orders',oid)){closeModal(true);toast('Đã chuyển đơn vào Thùng rác.');return true;}return false;}
 async function removePayment(pid){return moveToTrash('payments',pid)}
 
 function formMultiPayment(){
@@ -557,7 +557,7 @@ function orderDetailCells(o){return `<td class="line-material">${esc(o.material|
 
 </script><script src="./smart-reminders.js"></script><script src="./statement-export.js"></script><script src="./lucide-icons.js"></script><script src="./workshop.js"></script><script src="./workshop-template.js"></script><script src="./workshop-excel.js"></script><script src="./vendor/jspdf.umd.min.js"></script><script src="./pdf-font.js"></script><script src="./file-tools.js"></script><script src="./audit-display.js"></script><script src="./operations-ui.js"></script><script src="./report-fonts.js"></script><script src="./report-tools.js"></script><script src="./restore-safe.js"></script><script src="./independent-backup.js"></script><script src="./reminder-attachment.js"></script><script src="./reminder-defaults.js"></script><script src="./payment-groups.js"></script><script src="./direct-protocol.js"></script><script src="./direct-receiver.js"></script><script defer src="./inbox-receiver.js"></script><script src="./session-tools.js"></script><link rel="stylesheet" href="./reminder-ui.css"><script src="./reminder-history.js"></script><link rel="stylesheet" href="./dashboard-ui.css"><script src="./dashboard-ui.js"></script><link rel="stylesheet" href="./ui-r4.css"><script src="./ui-r4.js"></script><link rel="stylesheet" href="./ui-r42.css"><script src="./ui-r42.js"></script><script src="./report-viewer.js"></script><script src="./payment-qr.js"></script><link rel="stylesheet" href="./payment-qr.css"><link rel="stylesheet" href="./overview-v11.css"><script src="./overview-v11.js"></script><link rel="stylesheet" href="./preview-hotfix02.css"><script src="./preview-hotfix02.js"></script><script src="./money-input.js"></script><link rel="stylesheet" href="./preview-hotfix03.css"><script src="./preview-hotfix03.js"></script><script src="./month-xlsx.js"></script><script src="./month-import-core.js"></script><script src="./month-excel.js"></script><script src="./month-excel-export.js"></script><script>init().then(()=>render()).catch(err=>{document.getElementById('content').innerHTML='<p>Không thể khởi động ứng dụng: '+esc(err.message)+'</p><button class="btn" data-integrity-readonly onclick="showIntegrityReport()">Kiểm tra toàn vẹn dữ liệu</button><button class="btn" data-integrity-readonly onclick="exportIntegrityReport()">Xuất báo cáo đối soát</button>';console.error(err)});</script><script>
 let waitingAppWorker=null;
-const APP_VERSION='2.4.4';
+const APP_VERSION='2.4.5';
 let remoteAppVersion=null;
 let versionCheckBusy=false;
 async function checkAppVersion(){
