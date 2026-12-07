@@ -66,3 +66,10 @@ const exampleQuarter=comparePeriods(example,'quarter','2026-10','2025-10');
 assert(exampleQuarter.results.every(x=>x.value>0&&x.received>0));
 assert.equal(JSON.stringify(s),before);
 console.log('Comparison: month / quarter / year, partial cutoff, invalid & missing periods, leap day and unchanged ledger PASS');
+
+const {barWidths}=require('../statistics.js');
+assert.deepEqual(barWidths(200,160),[100,80]);
+assert.deepEqual(barWidths(0,10),[0,100]);
+assert.deepEqual(barWidths(null,0),[null,0]);
+assert.deepEqual(barWidths(null,null),[null,null]);
+console.log('Paired chart: shared scale, zero and missing values PASS');
