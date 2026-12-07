@@ -5,6 +5,17 @@
  const preview=location.hostname!=='baogia-tungcnc.pages.dev'&&!inboxPreview;
  if(inboxPreview){const status=document.getElementById('directTransferStatus'); if(status)status.textContent='Bản thử: chỉ gửi sang sổ Công Nợ thử, không đồng bộ dữ liệu thật.';}
  if(transfer&&preview)transfer.disabled=true;
+ let selectionFrame=0;
+ document.addEventListener('input',event=>{if(event.target.matches?.('[data-q-qty]'))cancelAnimationFrame(selectionFrame);},true);
+ document.addEventListener('focusin',event=>{
+  const field=event.target;
+  if(!field.matches?.('[data-q-qty]')||!field.value)return;
+  cancelAnimationFrame(selectionFrame);
+  const value=field.value;
+  const select=()=>{if(document.activeElement===field&&field.value===value)field.setSelectionRange(0,value.length);};
+  select();
+  selectionFrame=requestAnimationFrame(select);
+ });
  document.addEventListener('keydown',event=>{
   if(event.key!=='Enter'||event.isComposing||event.keyCode===229||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
   const field=event.target;
