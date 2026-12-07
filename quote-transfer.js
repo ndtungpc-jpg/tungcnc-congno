@@ -36,25 +36,35 @@ function quoteAlreadyImported(d,fingerprint,partnerId=''){
  const code=normalizeName(d.source.quoteCode),customer=normalizeName(d.customer.name);
  return state.orders.some(o=>o.quoteTransferId===d.transferId||((partnerId?o.partnerId===partnerId:normalizeName(partner(o.partnerId)?.name||'')===customer)&&((code&&normalizeName(o.quoteSourceCode)===code)||o.quoteContentFingerprint===fingerprint)));
 }
-async function previewQuoteTransfer(e){
- const serial=++quotePreviewSerial,file=e.target.files?.[0];e.target.value='';pendingQuoteTransfer=null;if(!file)return;
+async function previewQuoteTransfer(e,inboxEntry=null){
+ const serial=++quotePreviewSerial,file=e?.target.files?.[0];if(e)e.target.value='';pendingQuoteTransfer=null;if(!file&&!inboxEntry)return;
  try{
   if(!ready||saving)throw Error('Đang tải hoặc lưu dữ liệu, vui lòng thử lại');
-  if(file.size>2*1024*1024)throw Error('Tệp vượt quá 2 MB');
-  const raw=JSON.parse(await file.text()),d=validateQuoteTransfer(raw),fingerprint=await quoteFingerprint(d);let directFingerprint=null;if(d.transferId.startsWith('tgq-v1-')){directFingerprint=await tgQuoteDigest(raw);if(d.transferId!=='tgq-v1-'+directFingerprint)throw Error('Mã chuyển không khớp nội dung');if(state.orders.some(o=>o.quoteDirectFingerprint===directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode))))throw Error('Báo giá này đã được nhập; không tạo đơn mới');}if(serial!==quotePreviewSerial)return;
+  if(file&&file.size>2*1024*1024)throw Error('Tệp vượt quá 2 MB');
+  const raw=inboxEntry?inboxEntry.data:JSON.parse(await file.text()),d=validateQuoteTransfer(raw),fingerprint=await quoteFingerprint(d);
+  if(inboxEntry){
+   if(inboxEntry.fingerprint!==fingerprint||(inboxEntry.contentDigest&&inboxEntry.contentDigest!==await tgQuoteDigest(d)))throw Error('Dữ liệu đã lưu trong hộp thư không khớp. Hãy giữ tệp báo giá gốc để đối chiếu.');
+  }
+  let directFingerprint=null;
+  if(d.transferId.startsWith('tgq-v1-')){
+   directFingerprint=inboxEntry?d.transferId.slice(7):await tgQuoteDigest(raw);
+   if(!/^[0-9a-f]{64}$/.test(directFingerprint)||d.transferId!=='tgq-v1-'+directFingerprint)throw Error('Mã chuyển không khớp nội dung');
+   if(state.orders.some(o=>o.quoteDirectFingerprint===directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode))))throw Error('Báo giá này đã được nhập; không tạo đơn mới');
+  }
+  if(serial!==quotePreviewSerial)return;
   if(quoteAlreadyImported(d,fingerprint))throw Error('Báo giá này đã được nhập (trùng mã chuyển, mã báo giá hoặc nội dung).');
   const customers=state.partners.filter(p=>p.type==='customer'),phoneKey=v=>String(v||'').replace(/\D/g,''),matches=customers.filter(p=>normalizeName(p.name)===normalizeName(d.customer.name)||(phoneKey(d.customer.phone)&&phoneKey(p.phone)===phoneKey(d.customer.phone)));
   const choices=[...customers].sort((a,b)=>Number(matches.includes(b))-Number(matches.includes(a))||a.name.localeCompare(b.name,'vi')).map(p=>`<option value="${esc(p.id)}" >${matches.includes(p)?'Đề xuất · ':''}${esc(p.name)} · ${esc(p.phone||'Chưa có SĐT')}</option>`).join('');
   const rows=d.items.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}<div class="muted">${esc([x.core,x.finish].filter(Boolean).join(' / '))}</div></td><td>${x.sizes.map(z=>esc([z.widthMm?z.widthMm+' mm':'',z.heightMm?z.heightMm+' mm':'',z.count+' chiếc',z.description].filter(Boolean).join(' × '))).join('<br>')}</td><td>${esc(new Intl.NumberFormat('vi-VN',{maximumFractionDigits:6}).format(x.quantity)+' '+x.unit)}</td><td>${money(x.unitPrice)}</td><td>${money(x.amount)}</td></tr>`).join('');
-  pendingQuoteTransfer={data:d,fingerprint,directFingerprint,snapshot:JSON.stringify(state)};
-  modal('Xem trước báo giá chuyển công nợ',`<p><b>Khách:</b> ${esc(d.customer.name)} · <b>Mã BG:</b> ${esc(d.source.quoteCode||'Không có')} · <b>Ngày:</b> ${date(d.source.quoteDate)}</p><label class="field">Ghép khách hàng<select id="quoteTransferPartner"><option value="">Tạo khách mới: ${esc(d.customer.name)}</option>${choices}</select></label>${table(['STT','Hạng mục / Vật liệu','Kích thước','Khối lượng/ĐVT','Đơn giá','Thành tiền'],rows)}<p>Tiền hàng: <b>${money(d.totals.subtotal)}</b> · Giảm: ${money(d.totals.discount)} · Vận chuyển: ${money(d.totals.shipping)} · VAT (${d.totals.vatPercent}%): ${money(d.totals.vatAmount)}</p><p><b>Tổng tạo công nợ: ${money(Math.round(d.totals.grandTotal))}</b></p><p class="hint">Tạo một đơn có nhiều hạng mục và kích thước, lưu đầy đủ chi tiết và bản phục hồi trước nhập. Không ghi nhận tiền cọc; dùng Thu khách để ghi nhận sau.</p><div class="actions"><button class="btn primary" onclick="confirmQuoteTransfer()">Xác nhận tạo đơn</button><button class="btn" onclick="queuePendingQuoteTransfer()">Lưu vào danh sách chờ</button><button class="btn" onclick="pendingQuoteTransfer=null;closeModal()">Hủy</button></div>`);
+  pendingQuoteTransfer={data:d,raw,fingerprint,directFingerprint,snapshot:JSON.stringify(state)};
+  modal('Xem trước báo giá chuyển công nợ',`<p><b>Khách:</b> ${esc(d.customer.name)} · <b>Mã BG:</b> ${esc(d.source.quoteCode||'Không có')} · <b>Ngày:</b> ${date(d.source.quoteDate)}</p><label class="field">Ghép khách hàng<select id="quoteTransferPartner">${matches.length?'<option value="" selected disabled>Chọn khách đề xuất hoặc tạo khách mới</option>':''}<option value="__new_quote_customer__">Tạo khách mới: ${esc(d.customer.name)}</option>${choices}</select></label>${table(['STT','Hạng mục / Vật liệu','Kích thước','Khối lượng/ĐVT','Đơn giá','Thành tiền'],rows)}<p>Tiền hàng: <b>${money(d.totals.subtotal)}</b> · Giảm: ${money(d.totals.discount)} · Vận chuyển: ${money(d.totals.shipping)} · VAT (${d.totals.vatPercent}%): ${money(d.totals.vatAmount)}</p><p><b>Tổng tạo công nợ: ${money(Math.round(d.totals.grandTotal))}</b></p><p class="hint">Tạo một đơn có nhiều hạng mục và kích thước, lưu đầy đủ chi tiết và bản phục hồi trước nhập. Không ghi nhận tiền cọc; dùng Thu khách để ghi nhận sau.</p><div class="actions"><button class="btn primary" onclick="confirmQuoteTransfer()">Xác nhận tạo đơn</button>${inboxEntry?'':'<button class="btn" onclick="queuePendingQuoteTransfer()">Lưu vào danh sách chờ</button>'}<button class="btn" onclick="pendingQuoteTransfer=null;closeModal()">Hủy</button></div>`);
  }catch(err){if(serial===quotePreviewSerial){pendingQuoteTransfer=null;alert('Không thể nhập báo giá: '+err.message)}}
 }
 async function queuePendingQuoteTransfer(){
  const pending=pendingQuoteTransfer;if(!pending||saving||!ready)return false;
  try{
   if(JSON.stringify(state)!==pending.snapshot)throw Error('Dữ liệu đã thay đổi sau khi xem trước. Hãy mở lại báo giá.');
-  await addQuoteToInbox(pending.data);
+  await addQuoteToInbox(pending.raw);
   pendingQuoteTransfer=null;closeModal();return true;
  }catch(err){alert('Chưa lưu vào danh sách chờ: '+err.message);return false}
 }
@@ -64,7 +74,9 @@ async function confirmQuoteTransfer(){
  const before=structuredClone(state);
  try{
   if(typeof assertQueuedQuoteAcceptable==='function')assertQueuedQuoteAcceptable(pending.data.transferId);
-  const d=validateQuoteTransfer(pending.data),chosen=document.getElementById('quoteTransferPartner')?.value||'';
+  const d=validateQuoteTransfer(pending.data),selection=document.getElementById('quoteTransferPartner')?.value;
+  if(!selection)throw Error('Hãy chọn khách đã có hoặc chọn Tạo khách mới.');
+  const chosen=selection==='__new_quote_customer__'?'':selection;
   if(chosen&&!state.partners.some(p=>p.id===chosen&&p.type==='customer'))throw Error('Khách hàng được chọn không còn tồn tại');
   if((pending.directFingerprint&&state.orders.some(o=>o.quoteDirectFingerprint===pending.directFingerprint||(d.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(d.source.quoteCode))))||quoteAlreadyImported(d,pending.fingerprint,chosen))throw Error('Báo giá đã được nhập; không tạo đơn trùng');
   const now=new Date().toISOString(),batchId=id(),snapshot=structuredClone(before);delete snapshot.recovery;

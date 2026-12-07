@@ -1,0 +1,35 @@
+.q-options summary{cursor:pointer;min-height:40px;padding:8px 0;display:list-item;font-size:.86rem;font-weight:700}
+.q-options[open]>summary{margin-bottom:8px}
+.q-customer .q-options{margin:0 0 5px}
+.q-customer .grid input{min-width:0}
+.q-item-fields .q-wide{grid-column:1/-1}
+.q-item-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.q-dims{display:grid;gap:7px}
+.q-dims.q-cols-3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(58px,.7fr)}
+.q-dims.q-cols-2{grid-template-columns:minmax(0,1.8fr) minmax(70px,1fr)}
+.q-dims input{min-width:0;width:100%;font-variant-numeric:tabular-nums}
+.q-flow{margin:9px 0 4px}
+.q-add-size{min-height:40px;margin-top:3px}
+.q-price{margin:9px 0}
+.q-price input{width:100%;min-height:41px}
+.q-actions{background:#0e2238;color:#fff;box-shadow:0 -3px 14px #050e2039;position:fixed;inset:auto 0 0;z-index:25;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.q-actions-inner{max-width:980px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.q-actions span,.q-actions small,.q-actions strong{display:block}
+.q-actions small{color:#cfdfef;font-size:.73rem;line-height:1.2}
+.q-actions strong{font-size:1.08rem;font-variant-numeric:tabular-nums}
+.q-actions button{min-height:44px;min-width:104px;white-space:nowrap}
+body.q-keyboard .q-actions{display:none}
+.app{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+#items:not(:has(.item:nth-child(2)))+.q-add-more{display:none}
+#qTransfer:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:530px){
+ .itemhead .item-index{display:none}
+ .q-dims input{padding:9px 6px;font-size:16px}
+ .q-price input,.q-item-fields input,.q-item-fields select{font-size:16px}
+ .q-customer .grid input{font-size:16px}
+ .q-actions-inner{gap:8px}
+}
+@media print{.q-actions{display:none!important}}
+.q-customer .q-options{margin:5px 0 0}
+.q-customer .q-options:not([open])>summary{min-height:28px;padding:6px 0 0}
+.q-customer .q-options[open]>.grid{margin:8px 0 0}

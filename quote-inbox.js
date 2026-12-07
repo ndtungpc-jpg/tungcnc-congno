@@ -20,12 +20,15 @@ function updateQuoteInboxBadge(){
  const el=document.getElementById('quoteInboxCount');if(!el)return;
  try{const n=readQuoteInbox().filter(x=>x.status==='pending'&&!inboxHasOrder(x)).length;el.textContent=n?'('+n+')':'';el.title='Báo giá được thêm qua tệp JSON trên thiết bị này'}catch(err){el.textContent='!';el.title=err.message}
 }
-async function addQuoteToInbox(input){
- const data=validateQuoteTransfer(input),fingerprint=await quoteFingerprint(data);
+async function addQuoteToInbox(input,{idempotent=false}={}){
+ const data=validateQuoteTransfer(input);
+ if(data.transferId.startsWith('tgq-v1-')&&data.transferId!=='tgq-v1-'+await tgQuoteDigest(input))throw Error('Mã chuyển không khớp nội dung. Hãy xuất lại tệp báo giá.');
+ const fingerprint=await quoteFingerprint(data),contentDigest=await tgQuoteDigest(data);
  if(quoteAlreadyImported(data,fingerprint))throw Error('Báo giá đã được tiếp nhận thành đơn');
- const entry={data,fingerprint,status:'pending',receivedAt:new Date().toISOString()};
- await mutateQuoteInbox(rows=>{if(rows.some(x=>inboxSameQuote(x,entry)))throw Error('Báo giá đã có trong hộp thư; hãy xem trạng thái của báo giá cũ');rows.push(entry)});
- tab('quote-inbox');toast('Đã lưu báo giá chờ; chưa tạo đơn công nợ');
+ const entry={data,fingerprint,contentDigest,status:'pending',receivedAt:new Date().toISOString()};
+ let alreadyQueued=false;
+ await mutateQuoteInbox(rows=>{const old=rows.find(x=>inboxSameQuote(x,entry));if(old){if(idempotent&&old.data.transferId===data.transferId&&old.status==='pending'){alreadyQueued=true;return;}throw Error('Báo giá đã có trong hộp thư; hãy xem trạng thái của báo giá cũ');}rows.push(entry)});
+ tab('quote-inbox');toast(alreadyQueued?'Báo giá đã có trong Hộp thư.':'Đã lưu báo giá chờ; chưa tạo đơn công nợ');return {alreadyQueued};
 }
 async function queueQuoteFile(e){
  const file=e.target.files?.[0];e.target.value='';if(!file)return;
@@ -43,11 +46,11 @@ function quoteInboxView(){
   const actions=x=>`<button class="smallbtn" onclick="previewQueuedQuote('${jsid(x.data.transferId)}')">Xem / Tiếp nhận</button><button class="smallbtn" onclick="postponeQueuedQuote('${jsid(x.data.transferId)}')">Để sau</button><button class="smallbtn danger" onclick="rejectQueuedQuote('${jsid(x.data.transferId)}')">Từ chối</button>`;
   const cells=entries=>entries.map(x=>`<tr><td>${esc(x.data.customer?.name||'')}</td><td>${esc(x.data.source?.quoteCode||'Không có mã')}</td><td>${money(x.data.totals?.grandTotal||0)}</td><td>${actions(x)}</td></tr>`).join('');
   const status=x=>inboxHasOrder(x)?'Đã tiếp nhận':x.status==='later'?'Để sau':x.status==='rejected'?'Từ chối':x.status==='accepted'?'Đã tiếp nhận trước đây; chưa tìm thấy đơn hiện tại':'Chờ tiếp nhận';
-  return `<div class="panel"><div class="split"><h2> Báo giá chờ tiếp nhận (${pending.length})</h2><button class="btn primary" onclick="document.getElementById('quoteInboxFile').click()">+ Thêm file báo giá JSON</button></div><p class="hint">Tại Báo Giá Nhanh, chọn Chuyển sang công nợ để xuất JSON, rồi thêm tệp tại đây. Chưa có tự đồng bộ giữa hai ứng dụng hoặc thiết bị. Chỉ tạo công nợ sau khi xác nhận tiếp nhận.</p>${table(['Khách hàng','Mã báo giá','Tổng tiền','Thao tác'],cells(pending))}<details><summary>Đã xử lý / Để sau (${processed.length})</summary>${table(['Khách hàng','Mã báo giá','Trạng thái','Thao tác'],processed.map(x=>`<tr><td>${esc(x.data.customer?.name||'')}</td><td>${esc(x.data.source?.quoteCode||'')}</td><td>${esc(status(x))}</td><td>${!inboxHasOrder(x)?`<button class="smallbtn" onclick="restoreQueuedQuote('${jsid(x.data.transferId)}')">Đưa lại vào chờ</button>`:''}</td></tr>`).join(''))}</details><div class="actions" style="margin-top:12px"><button class="btn" onclick="exportQuoteInbox()">Sao lưu hộp thư JSON</button></div><p class="hint">Hộp thư lưu riêng trên thiết bị. Giữ tệp báo giá gốc hoặc sao lưu hộp thư; để phục hồi, thêm tệp sao lưu bằng nút bên trên. Bản sao công nợ không bao gồm các báo giá chưa tiếp nhận.</p></div>`;
+  return `<div class="panel"><div class="split"><h2> Báo giá chờ tiếp nhận (${pending.length})</h2><button class="btn primary" onclick="document.getElementById('quoteInboxFile').click()">+ Thêm file báo giá JSON</button></div><p class="hint">Tại Báo Giá Nhanh, bấm Gửi vào Hộp thư Công Nợ. Nếu không gửi được, dùng Xuất JSON dự phòng rồi thêm tệp tại đây. Chỉ tạo công nợ sau khi xác nhận tiếp nhận.</p>${table(['Khách hàng','Mã báo giá','Tổng tiền','Thao tác'],cells(pending))}<details><summary>Đã xử lý / Để sau (${processed.length})</summary>${table(['Khách hàng','Mã báo giá','Trạng thái','Thao tác'],processed.map(x=>`<tr><td>${esc(x.data.customer?.name||'')}</td><td>${esc(x.data.source?.quoteCode||'')}</td><td>${esc(status(x))}</td><td>${!inboxHasOrder(x)?`<button class="smallbtn" onclick="restoreQueuedQuote('${jsid(x.data.transferId)}')">Đưa lại vào chờ</button>`:''}</td></tr>`).join(''))}</details><div class="actions" style="margin-top:12px"><button class="btn" onclick="exportQuoteInbox()">Sao lưu hộp thư JSON</button></div><p class="hint">Hộp thư lưu riêng trên thiết bị. Giữ tệp báo giá gốc hoặc sao lưu hộp thư; để phục hồi, thêm tệp sao lưu bằng nút bên trên. Bản sao công nợ không bao gồm các báo giá chưa tiếp nhận.</p></div>`;
  }catch(err){return `<div class="panel warn">${esc(err.message)}. Dữ liệu hộp thư đang được giữ nguyên. Công nợ không bị thay đổi.</div>`}
 }
 async function previewQueuedQuote(transferId){
- try{const entry=readQuoteInbox().find(x=>x.data.transferId===transferId);if(!entry)throw Error('Không tìm thấy báo giá');if(entry.status!=='pending')throw Error('Hãy đưa báo giá lại vào chờ trước khi tiếp nhận');if(inboxHasOrder(entry))throw Error('Báo giá đã có đơn công nợ');await previewQuoteTransfer({target:{files:[new File([JSON.stringify(entry.data)],'bao-gia.json',{type:'application/json'})],value:''}})}catch(err){alert('Không mở được báo giá: '+err.message)}
+ try{const entry=readQuoteInbox().find(x=>x.data.transferId===transferId);if(!entry)throw Error('Không tìm thấy báo giá');if(entry.status!=='pending')throw Error('Hãy đưa báo giá lại vào chờ trước khi tiếp nhận');if(inboxHasOrder(entry))throw Error('Báo giá đã có đơn công nợ');await previewQuoteTransfer(null,entry)}catch(err){alert('Không mở được báo giá: '+err.message)}
 }
 async function setQueuedQuoteStatus(transferId,status){
  try{await mutateQuoteInbox(rows=>{const x=rows.find(x=>x.data.transferId===transferId);if(!x)throw Error('Không tìm thấy báo giá');if(inboxHasOrder(x))throw Error('Báo giá đã có đơn công nợ');x.status=status;x.updatedAt=new Date().toISOString()});render()}catch(err){alert('Chưa lưu trạng thái: '+err.message)}
@@ -61,7 +64,7 @@ async function markQuoteAccepted(transferId){
 function exportQuoteInbox(){try{download('TungGiang_HopThuBaoGia_'+today()+'.json',JSON.stringify({format:'tungcnc-quote-inbox',version:1,exportedAt:new Date().toISOString(),rows:readQuoteInbox()},null,2),'application/json')}catch(err){alert('Chưa sao lưu hộp thư: '+err.message)}}
 async function restoreQuoteInbox(backup){
  if(backup.version!==1||!Array.isArray(backup.rows)||backup.rows.length>500)throw Error('Bản sao hộp thư không hợp lệ');
- const prepared=[];for(const row of backup.rows){if(!row||!['pending','later','rejected','accepted'].includes(row.status))throw Error('Trạng thái báo giá không hợp lệ');const data=validateQuoteTransfer(row.data);prepared.push({data,fingerprint:await quoteFingerprint(data),status:row.status,receivedAt:typeof row.receivedAt==='string'?row.receivedAt:new Date().toISOString()})}
+ const prepared=[];for(const row of backup.rows){if(!row||!['pending','later','rejected','accepted'].includes(row.status))throw Error('Trạng thái báo giá không hợp lệ');const data=validateQuoteTransfer(row.data),fingerprint=await quoteFingerprint(data),contentDigest=await tgQuoteDigest(data);if(row.contentDigest&&row.contentDigest!==contentDigest)throw Error('Nội dung bản sao hộp thư không khớp');prepared.push({data,fingerprint,contentDigest,status:row.status,receivedAt:typeof row.receivedAt==='string'?row.receivedAt:new Date().toISOString()})}
  if(!confirm('Bổ sung '+prepared.length+' báo giá từ bản sao hộp thư? Mục đã có được giữ nguyên; chưa tạo công nợ.'))return;
  let added=0;await mutateQuoteInbox(rows=>{for(const entry of prepared)if(!rows.some(x=>inboxSameQuote(x,entry))){rows.push(entry);added++}});tab('quote-inbox');toast('Đã bổ sung '+added+' báo giá; chưa tạo công nợ');
 }

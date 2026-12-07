@@ -1,22 +1,27 @@
 'use strict';
 // Exact deployment origins only. No wildcard, null/file origin or arbitrary return URL.
 const TG_DIRECT_SENDERS=["https://tungcnc-congno.pages.dev", "https://baogia-tungcnc.pages.dev"];
+if(location.hostname==='feature-quote-inbox-one-tap.tungcnc-congno.pages.dev')TG_DIRECT_SENDERS.push(location.origin);
 let directConnection=null,directConfirming=false;
 const receiverNonce=tgNonce(),directOpenedAt=Date.now();
 function directReply(connection,type,extra={}){try{connection.source.postMessage({protocol:TG_DIRECT_PROTOCOL,type,receiverNonce,sourceNonce:connection.sourceNonce,...extra},connection.origin);}catch{}}
 function directHello(){if(!ready||saving)return;if(!window.opener||directConnection||Date.now()-directOpenedAt>60000)return;for(const origin of TG_DIRECT_SENDERS)if(origin.startsWith('https://')){try{window.opener.postMessage({protocol:TG_DIRECT_PROTOCOL,type:'hello',receiverNonce},origin);}catch{}}}
 window.addEventListener('message',async e=>{
  if(e.source!==window.opener||!TG_DIRECT_SENDERS.includes(e.origin)||!e.origin.startsWith('https://')||!tgMessageSafe(e.data))return;
- const m=e.data;if(m.type!=='quote'||m.receiverNonce!==receiverNonce||!/^\w{48}$/.test(m.sourceNonce||'')||directConnection)return;
+ const m=e.data;if(!['quote','queue-quote'].includes(m.type)||m.receiverNonce!==receiverNonce||!/^\w{48}$/.test(m.sourceNonce||'')||directConnection)return;
  const c={source:e.source,origin:e.origin,sourceNonce:m.sourceNonce,transferId:m.payload?.transferId};directConnection=c;
  try{
   if(!ready||saving)throw Error('Ứng dụng đang tải/lưu. Hãy thử lại.');
   if(pendingQuoteTransfer||document.querySelector('#modal.open'))throw Error('Đang có biểu mẫu chưa đóng. Hãy hoàn tất rồi chuyển lại.');
   const digest=await tgQuoteDigest(m.payload);if(m.payload.transferId!=='tgq-v1-'+digest)throw Error('Mã chuyển không khớp dấu vân tay nội dung');
-  const data=validateQuoteTransfer(m.payload),fp=await quoteFingerprint(data);
+  const data=validateQuoteTransfer(m.payload);
   const old=committed.orders.find(o=>o.quoteTransferId===data.transferId||o.quoteDirectFingerprint===digest||(data.source.quoteCode&&normalizeName(o.quoteSourceCode)===normalizeName(data.source.quoteCode)));
   if(old){directReply(c,'duplicate',{transferId:data.transferId,orderId:old.id});directConnection=null;alert('Báo giá này đã được nhập vào Công Nợ. Không tạo thêm đơn trùng. Vui lòng mở đơn đã có để đối chiếu.');return;}
-  // File is an in-memory adapter; no JSON download, inbox write or accounting write.
+  if(m.type==='queue-quote'){
+   const result=await addQuoteToInbox(m.payload,{idempotent:true});
+   directReply(c,'queued',{transferId:data.transferId,alreadyQueued:result.alreadyQueued});directConnection=null;return;
+  }
+  // Legacy sender opens the confirm dialog without writing anything.
   if(directConnection!==c||pendingQuoteTransfer||document.querySelector('#modal.open'))throw Error('Biểu mẫu đã thay đổi trong khi kết nối. Hãy chuyển lại.');
   await previewQuoteTransfer({target:{files:[new File([JSON.stringify(m.payload)],'direct-quote.json',{type:'application/json'})],value:''}});
   if(pendingQuoteTransfer?.data.transferId!==data.transferId)throw Error('Không mở được xem trước hoặc báo giá đã được nhập');
