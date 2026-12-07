@@ -60,11 +60,11 @@ function demo(day){
  const add=(date,values,received)=>{
   const id='demo-'+s.orders.length;
   values.forEach((v,i)=>s.orders.push({id:id+i,partnerId:'ABCDE'[i%5],created:date,code:'Mẫu '+(s.orders.length+1),title:'Đơn minh họa',amount:v*1e6}));
-  if(values.length&&received){
-   const first=Math.min(received,values[0]);
-   if(first)s.payments.push({id:id+'-a',orderId:id+'0',date,amount:first*1e6});
-   if(received>first)s.payments.push({id:id+'-b',orderId:id+'1',date,amount:(received-first)*1e6});
-  }
+  let left=received;
+  values.forEach((v,i)=>{
+   const alloc=Math.min(left,v);left-=alloc;
+   if(alloc>0)s.payments.push({id:id+'-p'+i,orderId:id+i,date,amount:alloc*1e6});
+  });
  };
  add((y-1)+'-'+pad(m)+'-01',[80,80],0);
  [125,185,255,350,515,200].forEach((v,i)=>{
@@ -84,7 +84,8 @@ const compact=v=>Math.abs(v)>=1e9?new Intl.NumberFormat('vi-VN',{maximumFraction
 const metric=(label,v,detail='',kind='')=>'<div class="tgstats-metric '+kind+'"><span>'+label+'</span><strong title="'+esc(money(v))+'">'+compact(v)+'</strong>'+detail+'</div>';
 const period=k=>k.slice(5)+'/'+k.slice(0,4);
 const dateOpts={timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'};
-const currentDay=()=>new Intl.DateTimeFormat('en-CA',dateOpts).format(new Date());
+const calendar=new Intl.DateTimeFormat('en-CA',dateOpts);
+const currentDay=()=>{const p=Object.fromEntries(calendar.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
 function renderStats(){
  const day=currentDay(), d=viewModel=model(sample?demo(day):state,day,range,p=>paymentDateInfo(p).day);
  const max=Math.max(1,...d.bins.flatMap(b=>[b.value,b.received]));

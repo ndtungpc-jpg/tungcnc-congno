@@ -1,6 +1,7 @@
 .tgstats{--stats-gold:#e5ab4d;--stats-mint:#6acba0;max-width:780px;margin:auto;display:grid;gap:14px;color:var(--fg)}
 body[data-theme=light] .tgstats{--stats-gold:#885000;--stats-mint:#087751}
-.tgstats header{display:flex;align-items:center;gap:10px;min-width:0}
+.tgstats header{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-width:0;padding:0;background:none;color:var(--fg)}
+body:has(.tgstats-demo) #storageNotice{display:none!important}
 .tgstats h2,.tgstats h3,.tgstats p{margin:0}
 .tgstats h2{font-size:1.65rem}
 .tgstats h3{font-size:1.1rem;margin-bottom:10px}
