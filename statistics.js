@@ -50,9 +50,33 @@ function model(s,day,range=6,dateForPayment=p=>iso(p.date)){
   const orders=bucket(key,rows), payments=bucket(key,receipts);
   return {key,orders,payments,value:sum(orders),received:sum(payments)};
  });
- return {day,ym,bins,unknown,totals,current,currentReceipts,monthly:sum(current),received:sum(currentReceipts),prevEnd,
+ return {day,ym,bins,unknown,totals,datedOrders:rows,datedReceipts:receipts,current,currentReceipts,monthly:sum(current),received:sum(currentReceipts),prevEnd,
   change:previous>0?(sum(current)/previous-1)*100:null,
   top:[...debts].map(([id,value])=>({id,value,name:partners.get(id).name})).sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,'vi')).slice(0,5)};
+}
+// Periods are calendar months in Vietnam. Active periods align by month offset
+// and day of month, with shorter months clamped to their last real day.
+const monthIndex=d=>Number(d.slice(0,4))*12+Number(d.slice(5,7))-1;
+const monthKey=i=>Math.floor(i/12)+'-'+pad(i%12+1);
+const lastDay=i=>new Date(Date.UTC(Math.floor(i/12),i%12+1,0)).getUTCDate();
+const spans={month:1,quarter:3,year:12};
+const periodStart=(i,span)=>i-i%span;
+function comparePeriods(d,kind,aKey,bKey){
+ const active=monthIndex(d.day), span=spans[kind];
+ if(!span||![aKey,bKey].every(k=>iso(k+'-01')&&monthIndex(k)<=active&&monthIndex(k)%span===0))return null;
+ const starts=[monthIndex(aKey),monthIndex(bKey)];
+ const activeStart=periodStart(active,span);
+ const partial=starts.includes(activeStart)&&(active!==activeStart+span-1||Number(d.day.slice(8))<lastDay(active));
+ const results=starts.map(start=>{
+  const endMonth=partial?start+active-activeStart:start+span-1;
+  const endDay=partial?Math.min(Number(d.day.slice(8)),lastDay(endMonth)):lastDay(endMonth);
+  const from=monthKey(start)+'-01',to=monthKey(endMonth)+'-'+pad(endDay);
+  const inRange=r=>r.day>=from&&r.day<=to;
+  const orders=d.datedOrders.filter(inRange), payments=d.datedReceipts.filter(inRange);
+  const sum=list=>list.reduce((s,r)=>s+r.value,0);
+  return {from,to,value:orders.length?sum(orders):null,count:orders.length||null,received:payments.length?sum(payments):null};
+ });
+ return {results,partial,same:aKey===bKey};
 }
 function demo(day){
  const s={partners:'ABCDE'.split('').map(x=>({id:x,name:'Khách '+x,type:'customer'})).concat([{id:'ncc',name:'Nhà cung cấp A',type:'supplier'}]),orders:[],payments:[]};
@@ -66,7 +90,12 @@ function demo(day){
    if(alloc>0)s.payments.push({id:id+'-p'+i,orderId:id+i,date,amount:alloc*1e6});
   });
  };
- add((y-1)+'-'+pad(m)+'-01',[80,80],0);
+ // Fill complete historical periods so month, quarter and year demos can all be tried.
+ for(let back=37;back>=6;back--){
+  const key=monthKey(y*12+m-1-back), v=back===12?160:[92,101,106,111,122,142,136,153,198,251,355,386][Number(key.slice(5))-1];
+  add(key+'-01',[Math.round(v*.52),v-Math.round(v*.52)],Math.round(v*.8));
+  add(key+'-16',[Math.round(v*.24)],Math.round(v*.18));
+ }
  [125,185,255,350,515,200].forEach((v,i)=>{
   const key=new Date(Date.UTC(y,m-6+i,1)).toISOString().slice(0,10);
   add(key,i===5?[35,32,29,26,24,22,18,14]:[Math.round(v*.51),v-Math.round(v*.51)],Math.round(v*.8));
@@ -74,18 +103,51 @@ function demo(day){
  s.orders.push({id:'ncc-1',partnerId:'ncc',created:day,amount:210000000});
  return s;
 }
-const api={model,demo};
+const api={model,demo,comparePeriods};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
 root.TGStatistics=Object.freeze(api);
 const demoHost=location.hostname==='feature-statistics-preview.tungcnc-congno.pages.dev'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/^[a-f0-9]+\.tungcnc-congno\.pages\.dev$/.test(location.hostname);
 const sample=demoHost&&new URLSearchParams(location.search).get('stats-demo')==='1';
-let range=6, viewModel=null;
+let range=6, viewModel=null, compareOpen=false, compareKind='month',compareA='',compareB='';
 const compact=v=>Math.abs(v)>=1e9?new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1}).format(v/1e9)+' tỷ':Math.abs(v)>=1e6?new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1}).format(v/1e6)+' tr':money(v);
 const metric=(label,v,detail='',kind='')=>'<div class="tgstats-metric '+kind+'"><span>'+label+'</span><strong title="'+esc(money(v))+'">'+compact(v)+'</strong>'+detail+'</div>';
 const period=k=>k.slice(5)+'/'+k.slice(0,4);
 const dateOpts={timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'};
 const calendar=new Intl.DateTimeFormat('en-CA',dateOpts);
 const currentDay=()=>{const p=Object.fromEntries(calendar.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+const metrics=[['value','Giá trị đơn'],['count','Số đơn'],['received','Tiền đã thu']];
+const labels={month:'Tháng',quarter:'Quý',year:'Năm'};
+const percent=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
+const whole=new Intl.NumberFormat('vi-VN');
+function compareView(d){
+ const span=spans[compareKind], active=monthIndex(d.day), start=periodStart(active,span);
+ let earliest=start-48;
+ for(const r of [...d.datedOrders,...d.datedReceipts])earliest=Math.min(earliest,periodStart(monthIndex(r.day),span));
+ const periods=[];for(let i=start;i>=earliest;i-=span)periods.push(monthKey(i));
+ const left=periods.includes(compareA)?compareA:periods[0],right=periods.includes(compareB)?compareB:monthKey(monthIndex(left)-12);
+ compareA=left;compareB=periods.includes(right)?right:periods[1];
+ const cmp=comparePeriods(d,compareKind,compareA,compareB);
+ const [a,b]=cmp.results;
+ const label=k=>compareKind==='year'?k.slice(0,4):compareKind==='quarter'?'Quý '+Math.ceil(Number(k.slice(5,7))/3)+'/'+k.slice(0,4):'Tháng '+period(k);
+ const dateRange=o=>formatDay(o.from)+' – '+formatDay(o.to);
+ const select=(which,title,key)=>'<label>'+title+'<select data-compare-period="'+which+'">'+periods.map(k=>'<option value="'+k+'" '+(k===key?'selected':'')+'>'+label(k)+'</option>').join('')+'</select></label>';
+ const display=(n,k,short=true)=>n===null?'—':k==='count'?whole.format(n):short?compact(n):money(n);
+ const rows=metrics.map(([k,label])=>{
+  const current=a[k],base=b[k],delta=current===null||base===null||cmp.same?null:current-base;
+  const sign=delta>0?'+':delta<0?'−':'';
+  const htmlDelta=delta===null?'—':sign+display(Math.abs(delta),k,false)+(base>0?' · '+sign+percent.format(Math.abs(delta/base*100))+'%':'');
+  return '<article class="tgstats-compare-row"><b>'+label+'</b><div><span title="'+esc(display(current,k,false))+'">'+display(current,k)+'</span><span title="'+esc(display(base,k,false))+'">'+display(base,k)+'</span></div><small>Chênh lệch: <strong>'+htmlDelta+'</strong></small></article>';
+ }).join('');
+ const incomplete=metrics.some(([k])=>a[k]===null||b[k]===null);
+ return '<section id="tgstats-compare-panel" class="tgstats-card tgstats-compare-panel"><h3>So sánh theo kỳ</h3>'+
+ '<div class="tgstats-filter" role="group" aria-label="Loại kỳ so sánh">'+Object.entries(labels).map(([k,l])=>'<button class="btn" type="button" data-compare-kind="'+k+'" aria-pressed="'+(compareKind===k)+'">'+l+'</button>').join('')+'</div>'+
+ '<div class="tgstats-compare-select">'+select('a','Kỳ xem',compareA)+select('b','So với',compareB)+'</div>'+
+ '<div class="tgstats-compare-dates" aria-label="Khoảng ngày thực tính"><span>'+dateRange(a)+'</span><span>'+dateRange(b)+'</span></div>'+
+ (cmp.same?'<p class="tgstats-note" role="status">Chọn hai kỳ khác nhau để xem chênh lệch.</p>':rows)+
+ (cmp.partial?'<p class="tgstats-note">Kỳ đang chạy: cả hai kỳ được tính đến cùng mốc.</p>':'')+
+ (incomplete&&!cmp.same?'<p class="tgstats-note">Chưa đủ dữ liệu cho các ô “—”; không coi là 0.</p>':'')+
+ '<p class="tgstats-note">Chỉ tính bản ghi có ngày xác định trong khoảng trên.</p></section>';
+}
 function renderStats(){
  const day=currentDay(), d=viewModel=model(sample?demo(day):state,day,range,p=>paymentDateInfo(p).day);
  const max=Math.max(1,...d.bins.flatMap(b=>[b.value,b.received]));
@@ -97,7 +159,8 @@ function renderStats(){
  const top=d.top.map((p,i)=>'<button type="button" class="tgstats-debtor" data-debtor="'+i+'" title="'+esc(money(p.value))+'"><span>'+esc(p.name)+'</span><span class="tgstats-track"><i style="width:'+(100*p.value/d.top[0].value)+'%"></i></span><b>'+compact(p.value)+'</b></button>').join('');
  return '<section class="tgstats"><header><button type="button" class="btn" onclick="tab(\'more\')" aria-label="Quay lại mục Thêm">‹</button><h2>Thống kê</h2>'+(sample?'<span class="tgstats-demo">Số liệu minh họa</span>':'')+'</header>'+
  '<section class="tgstats-card"><div class="tgstats-head"><h3>Tháng này</h3><small>01–'+formatDay(day)+'</small></div><div class="tgstats-metrics">'+metric('Giá trị đơn',d.monthly,'<small>'+d.current.length+' đơn mới</small>','gold')+metric('Tiền đã thu',d.received,'','mint')+'</div><p class="tgstats-compare">'+compare+'</p></section>'+
- '<section class="tgstats-card"><h3>Đơn và tiền thu theo tháng</h3><div class="tgstats-filter" role="group" aria-label="Kỳ thống kê">'+[[6,'6 tháng'],[12,'12 tháng'],['year','Năm nay']].map(([k,l])=>'<button class="btn" type="button" data-range="'+k+'" aria-pressed="'+(range===k)+'">'+l+'</button>').join('')+'</div><p class="tgstats-legend"><span>Giá trị đơn</span><span>Đã thu</span></p><div class="tgstats-chart"><div class="tgstats-axis">'+[cap,step*2,step,0].map(v=>'<span>'+ (v?compact(v):'0')+'</span>').join('')+'</div><div class="tgstats-bars">'+chart+'</div></div><p class="tgstats-note">* Tháng hiện tại tính đến '+formatDay(day)+'</p>'+(missing?'<button class="btn tgstats-unknown" type="button" data-unknown>Chưa xếp theo tháng · '+d.unknown.orders.length+' đơn, '+d.unknown.receipts.length+' dòng thu</button>':'')+'</section>'+
+ '<section class="tgstats-card"><div class="tgstats-charthead"><h3>Đơn và tiền thu theo tháng</h3><button type="button" class="btn" data-compare-toggle aria-controls="tgstats-compare-panel" aria-expanded="'+compareOpen+'">So sánh</button></div><div class="tgstats-filter" role="group" aria-label="Kỳ thống kê">'+[[6,'6 tháng'],[12,'12 tháng qua'],['year','Từ đầu năm']].map(([k,l])=>'<button class="btn" type="button" data-range="'+k+'" aria-pressed="'+(range===k)+'">'+l+'</button>').join('')+'</div><p class="tgstats-legend"><span>Giá trị đơn</span><span>Đã thu</span></p><div class="tgstats-chart"><div class="tgstats-axis">'+[cap,step*2,step,0].map(v=>'<span>'+ (v?compact(v):'0')+'</span>').join('')+'</div><div class="tgstats-bars">'+chart+'</div></div><p class="tgstats-note">* Tháng hiện tại tính đến '+formatDay(day)+'</p>'+(missing?'<button class="btn tgstats-unknown" type="button" data-unknown>Chưa xếp theo tháng · '+d.unknown.orders.length+' đơn, '+d.unknown.receipts.length+' dòng thu</button>':'')+'</section>'+
+ (compareOpen?compareView(d):'')+
  '<section><h3>Công nợ hiện tại</h3><div class="tgstats-metrics">'+metric('Tổng phải thu',d.totals.customer,'','gold')+metric('Nợ nhà cung cấp',d.totals.supplier)+'</div><p class="tgstats-note">Số dư trên thiết bị, không đổi theo bộ lọc kỳ.</p></section>'+
  '<section class="tgstats-card"><h3>5 khách còn nợ nhiều nhất</h3>'+ (top||'<p class="tgstats-note">Chưa có khách còn nợ.</p>')+'</section></section>';
 }
@@ -111,7 +174,12 @@ root.tgStatisticsView=renderStats;
 document.addEventListener('click',event=>{
  const btn=event.target.closest('.tgstats button');
  if(!btn||!viewModel)return;
- if(btn.dataset.range){
+ if(btn.hasAttribute('data-compare-toggle')){
+  compareOpen=!compareOpen;render();document.querySelector('[data-compare-toggle]')?.focus({preventScroll:true});
+ }else if(btn.dataset.compareKind){
+  compareKind=btn.dataset.compareKind;compareA=compareB='';render();
+  document.querySelector('[data-compare-kind="'+compareKind+'"]')?.focus({preventScroll:true});
+ }else if(btn.dataset.range){
   range=btn.dataset.range==='year'?'year':Number(btn.dataset.range);
   render(); document.querySelector('.tgstats [data-range="'+btn.dataset.range+'"]')?.focus({preventScroll:true});
  }else if(btn.dataset.bin!==undefined){
@@ -123,6 +191,12 @@ document.addEventListener('click',event=>{
  }else if(btn.hasAttribute('data-unknown')){
   details('Dữ liệu chưa xếp theo tháng',[...viewModel.unknown.orders.map(r=>({...r,title:'Đơn · '+(r.title||'')})),...viewModel.unknown.receipts.map(r=>({...r,title:'Khoản thu · '+(r.title||'')}))],'Đơn thiếu ngày hoặc trùng ngày nhập chưa xác minh, và khoản thu sổ cũ. Các khoản này không được gán vào biểu đồ tháng; số dư vẫn lấy từ sổ công nợ.',false);
  }
+});
+document.addEventListener('change',event=>{
+ const el=event.target.closest('.tgstats [data-compare-period]');
+ if(!el)return;
+ if(el.dataset.comparePeriod==='a')compareA=el.value;else compareB=el.value;
+ render();document.querySelector('[data-compare-period="'+el.dataset.comparePeriod+'"]')?.focus({preventScroll:true});
 });
 if(sample)root.addEventListener('load',()=>tab('statistics'),{once:true});
 })(globalThis);

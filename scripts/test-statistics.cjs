@@ -41,3 +41,28 @@ assert.equal(JSON.stringify(s),before);
 const example=model(demo('2026-12-07'),'2026-12-07');
 assert.equal(example.monthly,200e6);assert.equal(example.received,160e6);assert.equal(example.change,25);assert.equal(example.current.length,8);
 console.log('Statistics: date provenance, split receipts, exclusions, comparison, balance, filters and immutability PASS');
+const {comparePeriods}=require('../statistics.js');
+const quarter=comparePeriods(d,'quarter','2026-10','2025-10');
+assert.equal(quarter.partial,true);
+assert.deepEqual(quarter.results.map(x=>[x.from,x.to,x.value,x.count,x.received]),[
+ ['2026-10-01','2026-12-07',225,2,90],['2025-10-01','2025-12-07',100,1,null]
+]);
+const year=comparePeriods(d,'year','2026-01','2025-01');
+assert.equal(year.results[1].to,'2025-12-07');
+const priorQuarter=comparePeriods(d,'quarter','2025-10','2024-10');
+assert.equal(priorQuarter.partial,false);
+assert.equal(priorQuarter.results[0].to,'2025-12-31');
+assert.deepEqual(priorQuarter.results[1],{from:'2024-10-01',to:'2024-12-31',value:null,count:null,received:null});
+const month=comparePeriods(d,'month','2026-12','2026-11');
+assert.equal(month.results[1].to,'2026-11-07');
+assert.equal(comparePeriods(d,'month','2026-12','2026-12').same,true);
+assert.equal(comparePeriods(d,'quarter','2026-11','2025-11'),null);
+assert.equal(comparePeriods(d,'month','2027-01','2026-12'),null);
+const leap=comparePeriods(model(s,'2028-02-29'),'year','2028-01','2027-01');
+assert.equal(leap.results[1].to,'2027-02-28');
+const monthEnd=comparePeriods(model(s,'2026-03-30'),'month','2026-03','2026-02');
+assert.equal(monthEnd.results[1].to,'2026-02-28');
+const exampleQuarter=comparePeriods(example,'quarter','2026-10','2025-10');
+assert(exampleQuarter.results.every(x=>x.value>0&&x.received>0));
+assert.equal(JSON.stringify(s),before);
+console.log('Comparison: month / quarter / year, partial cutoff, invalid & missing periods, leap day and unchanged ledger PASS');
