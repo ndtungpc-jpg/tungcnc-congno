@@ -4,6 +4,15 @@ function reportData(pid,kind='debt'){
  const pt=partner(pid);if(!pt)return null;let d;
  if(pt.type==='customer')d=customerStatementData(pid);else{const orders=state.orders.filter(o=>o.partnerId===pid&&!o.cancelled),ids=new Set(orders.map(o=>o.id)),payments=state.payments.filter(p=>ids.has(p.orderId));d={pt,orders,payments,gross:orders.reduce((a,o)=>a+o.amount,0),received:payments.reduce((a,p)=>a+p.amount,0),remaining:orders.reduce((a,o)=>a+balance(o),0)}}
  if(d.discrepancy||![d.gross,d.received,d.remaining].every(Number.isFinite)||Math.abs(d.gross-d.received-d.remaining)>.01+Number.EPSILON*Math.max(d.gross,d.received)*8)throw Error('Số liệu không khớp. Kiểm tra dữ liệu trước khi xuất.');
+ if(pt.type==='customer'){
+  const orders=d.orders.filter(o=>balance(o)>0.000001),ids=new Set(orders.map(o=>o.id));
+  const payments=[],omittedPaidPayments=[];
+  for(const p of d.payments)(ids.has(p.orderId)?payments:omittedPaidPayments).push(p);
+  // Retain the full allocation group only for read-only grouping; display only the debt portions.
+  const gross=orders.reduce((n,o)=>n+o.amount,0),received=payments.reduce((n,p)=>n+p.amount,0),remaining=orders.reduce((n,o)=>n+balance(o),0);
+  if(Math.abs(d.remaining-remaining)>.01+Number.EPSILON*Math.max(d.gross,d.received)*8)throw Error('Có khoản thu vượt tiền đơn. Kiểm tra dữ liệu trước khi xuất.');
+  d={...d,orders,payments,omittedPaidPayments,gross,received,remaining,openOnly:true};
+ }
  return {...d,orientation:'landscape',kind:'orders',orders:[...d.orders].sort((a,b)=>String(a.created||'').localeCompare(String(b.created||''))),payments:[...d.payments].sort((a,b)=>comparePaymentDates(a,b))};
 }
 function reportTitle(){return 'BẢNG THỐNG KÊ ĐƠN HÀNG'}
@@ -38,7 +47,7 @@ function reportDay(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.
 function reportDisplayQuantity(x,item=false){const unit=String((typeof MonthImport!=='undefined'?MonthImport.itemUnit(x):x.unit)||'').trim().replace(/^m2$/i,'m²').replace(/^(m dài|mét dài)$/i,'md');if(!unit)return '–';const suffix=unit.toLocaleLowerCase('vi')==='cái'?'':' '+unit;const measured=['m²','md'].includes(unit),raw=item?x.quantity:measured?x.basisQuantity:(x.quantity??x.basisQuantity),empty=raw==null||typeof raw==='string'&&!raw.trim();if(empty)return '1'+suffix;if(typeof raw==='boolean'||!Number.isFinite(Number(raw)))return '–';return new Intl.NumberFormat('vi-VN',{maximumFractionDigits:3}).format(Number(raw))+suffix;}
 function reportDisplayPrice(x){return x.unitPrice==null||String(x.unitPrice).trim()===''||!Number.isFinite(Number(x.unitPrice))?'–':money(x.unitPrice);}
 function reportNegative(amount){return '−'+money(Math.abs(amount));}
-function reportSummary(d){return [['Tổng giá trị đơn hàng',money(d.gross)],['Tổng đã thanh toán',reportNegative(d.received)],['CÒN PHẢI THANH TOÁN',money(d.remaining)]];}
+function reportSummary(d){return [[d.openOnly?'Tổng giá trị các đơn còn nợ':'Tổng giá trị đơn hàng',money(d.gross)],[d.openOnly?'Đã thu cho các đơn trên':'Tổng đã thanh toán',d.openOnly&&!d.received?money(0):reportNegative(d.received)],['CÒN PHẢI THANH TOÁN',money(d.remaining)]];}
 function reportItemContent(o,x,index=0){
  const name=x.name||o.title;
  if(o.monthExcelVersion===1||x.excelSource)return x.excelSource?.title||name;
@@ -63,8 +72,14 @@ function reportBlocks(d){
   if(items){let subtotal=0;items.forEach((x,i)=>{if(x.amount==null||!Number.isFinite(Number(x.amount)))throw Error('Hạng mục thiếu thành tiền đã lưu. Kiểm tra đơn '+(o.code||o.title));subtotal+=Number(x.amount);rows.push({type:'order',orderId:o.id,day:i?'':day,content:reportItemContent(o,x,i),compactQuote:!!(o.quoteTransferId||o.quoteImportedAt)&&o.monthExcelVersion!==1&&!x.excelSource,quantity:reportDisplayQuantity(x,true),price:reportDisplayPrice(x),amount:Number(x.amount)});});const adjustment=o.amount-subtotal;if(Math.abs(adjustment)>.000001)rows.push({type:'adjustment',orderId:o.id,day:'',content:'Điều chỉnh theo tổng đơn đã lưu'+(o.code?' · '+o.code:''),quantity:'–',price:'–',amount:adjustment});
   }else rows.push({type:'order',orderId:o.id,day,content:o.title||o.code||'Đơn hàng',quantity:reportDisplayQuantity(o),price:reportDisplayPrice(o),amount:o.amount});
   return {id:'order:'+o.id,day,rank:day?0:-1,order:index,type:'order',rows};});
- const groups=typeof paymentGroups==='function'?paymentGroups({...state,payments:d.payments}):d.payments.map(p=>({rows:[p]}));
- groups.forEach((g,index)=>{const p=g.rows[0],info=paymentDateInfo(p),amount=g.rows.reduce((n,x)=>n+x.amount,0);blocks.push({id:'payment:'+g.rows.map(x=>x.id).sort().join('|'),day:info.day,rank:info.rank,order:index,type:'payment',rows:[{type:'payment',day:info.day,dateLabel:info.label,content:friendlyPaymentNote(p)||'Thu tiền',quantity:'–',price:'–',amount:-amount}]});});
+ const groups=typeof paymentGroups==='function'?paymentGroups({...state,payments:[...d.payments,...(d.omittedPaidPayments||[])]}):d.payments.map(p=>({rows:[p]}));
+ const visiblePayments=new Set(d.payments.map(p=>p.id));
+ groups.forEach((g,index)=>{
+  const rows=g.rows.filter(p=>visiblePayments.has(p.id));if(!rows.length)return;
+  const p=rows[0],info=paymentDateInfo(p),amount=rows.reduce((n,x)=>n+x.amount,0);
+  const content=rows.length<g.rows.length?'Thu tiền (phần của đơn còn nợ)':friendlyPaymentNote(p)||'Thu tiền';
+  blocks.push({id:'payment:'+rows.map(x=>x.id).sort().join('|'),day:info.day,rank:info.rank,order:index,type:'payment',rows:[{type:'payment',day:info.day,dateLabel:info.label,content,quantity:'–',price:'–',amount:-amount}]});
+ });
  return blocks.sort((a,b)=>a.rank-b.rank||a.day.localeCompare(b.day)||((a.type==='order'?0:1)-(b.type==='order'?0:1))||a.id.localeCompare(b.id,'vi'));
 }
 function reportRows(d){
@@ -76,11 +91,11 @@ function reportRows(d){
   return {...row,number:++number,blockId:block.id,blockStart:i===0,blockSize:block.rows.length,calendarDate,date:displayDate,cells:[String(number),displayDate,row.content,row.quantity,row.price,row.amount<0?reportNegative(row.amount):money(row.amount)]};
  }));
 }
-function reportOrderRows(d){return reportRows(d).map(r=>r.cells);}
+function reportOrderRows(d){return d.openOnly&&!d.orders.length?[['','','Không có đơn còn nợ','','','']]:reportRows(d).map(r=>r.cells);}
 function reportSections(d){return [{title:'',headers:REPORT_HEADERS,rows:reportOrderRows(d),widths:REPORT_COLUMNS.widths,right:[3,4,5]}];}
 function reportContacts(d){return [[d.pt.type==='supplier'?'Nhà cung cấp':'Khách hàng',d.pt.name],['Điện thoại',d.pt.phone],['Địa chỉ',d.pt.address],['Ngày lập',date(today())]].filter(([,v])=>v!=null&&String(v).trim());}
 function reportName(d,ext,page){return 'ThongKeDonHang_'+d.pt.name+'_'+today()+(page?'_Trang'+page:'')+'.'+ext;}
-function reportHTML(d){const rows=reportRows(d),headers=reportSections(d)[0].headers;return `<article class="official-report"><b>TÙNG GIANG CNC</b><h2>${reportTitle()}</h2>${reportContacts(d).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}<table><colgroup>${REPORT_COLUMNS.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr>${headers.map((h,i)=>`<th style="text-align:${i===0?'center':i>=3?'right':'left'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.type==='payment'?'report-receipt':''} ${r.blockStart?'report-order-start':''}">${r.cells.map((c,i)=>`<td style="vertical-align:middle;text-align:${i===0?'center':i>=3?'right':'left'}">${esc(c).replaceAll('\n','<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="official-totals">${reportSummary(d).map(([k,v],i)=>`<div class="total-${i}"><b>${k}</b><strong>${v}</strong></div>`).join('')}</div></article>`;}
+function reportHTML(d){const rows=reportRows(d),headers=reportSections(d)[0].headers;return `<article class="official-report"><b>TÙNG GIANG CNC</b><h2>${reportTitle()}</h2>${reportContacts(d).map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('')}<table><colgroup>${REPORT_COLUMNS.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr>${headers.map((h,i)=>`<th style="text-align:${i===0?'center':i>=3?'right':'left'}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.type==='payment'?'report-receipt':''} ${r.blockStart?'report-order-start':''}">${r.cells.map((c,i)=>`<td style="vertical-align:middle;text-align:${i===0?'center':i>=3?'right':'left'}">${esc(c).replaceAll('\n','<br>')}</td>`).join('')}</tr>`).join('')||(d.openOnly?'<tr><td colspan="6">Không có đơn còn nợ</td></tr>':'')}</tbody></table><div class="official-totals">${reportSummary(d).map(([k,v],i)=>`<div class="total-${i}"><b>${k}</b><strong>${v}</strong></div>`).join('')}</div></article>`;}
 // Same fixed anchors and drawing operations for preview PNGs and A4 landscape PDF.
 function reportLayout(d){
  const rawRows=reportRows(d);
@@ -108,7 +123,7 @@ function reportLayout(d){
    page.rows.push({...row,continued:continuedOrder||at>0,segmentStart:at,segmentCount:take});y+=height;at+=take;count++;if(at<totalLines){page.bodyEnd=y;start();}
   }
  }
- if(!rows.length){text('Chưa có dữ liệu',pad+padding,y+40);y+=72;}
+ if(!rows.length){text(d.openOnly?'Không có đơn còn nợ':'Chưa có dữ liệu',pad+padding,y+40);y+=72;}
  y+=24;reportSummary(d).forEach(([label,value],i)=>{const last=i===2,height=last?86:70;rect(pad,y,inner,height,last?REPORT_COLORS.header:REPORT_COLORS.summary);text(label,pad+padding,y+(last?56:48),last?42:36,true,'left',last?REPORT_COLORS.navy:REPORT_COLORS.ink);text(value,right,y+(last?56:48),last?46:36,true,'right',i===1?REPORT_COLORS.green:last?REPORT_COLORS.navy:REPORT_COLORS.ink);y+=height;});page.hasSummary=true;page.bodyEnd=y;
  pages.forEach((p,i)=>{ops=p.ops;const bottom=(p.bodyEnd||p.headerBottom)+24;text('Tùng Giang CNC - Cảm ơn Quý khách hàng đã tin tưởng và hợp tác!',pad+padding,bottom+26,26,false,'left',REPORT_COLORS.navy);text('Trang '+(i+1)+'/'+pages.length,right,bottom+26,26,false,'right');p.height=Math.ceil(bottom+44);if(p.height>h)throw Error('Nội dung một trang vượt giới hạn. Kiểm tra tên/thông tin quá dài trước khi xuất.');});
  return {w,h,pages,amountRight:right,widths};
