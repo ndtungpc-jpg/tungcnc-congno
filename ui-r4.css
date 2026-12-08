@@ -156,3 +156,15 @@ body.ui-r4:not([data-theme=light]):not([data-theme=moss]):not([data-theme=mono])
 .ui-r4 .r4-order-meta>.r4-order-customer{color:#C5CAD2;font-weight:500}
 .ui-r4[data-theme=light] .r4-order-meta{color:#626b79}
 .ui-r4[data-theme=light] .r4-order-meta>.r4-order-customer{color:#454e5c}
+
+.qp-launch{padding:4px 10px 1px}
+.qp-tools{margin:5px 10px 8px;border:1px solid var(--r4-line);border-radius:9px;padding:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.qp-summary small{display:block}
+.qp-tools .actions{display:flex;gap:6px}
+.qp-row{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:5px}
+.qp-row .r4-row.r4-order{grid-template-columns:minmax(0,1fr)}
+.qp-check{display:grid;place-items:center;align-self:stretch;min-height:44px;cursor:pointer}
+.qp-check input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0}
+.qp-review-list{list-style:none;padding:0;max-height:40dvh;overflow:auto}
+.qp-review-list li{display:flex;align-items:start;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--r4-line)}
+.qp-review-list strong{white-space:nowrap}
