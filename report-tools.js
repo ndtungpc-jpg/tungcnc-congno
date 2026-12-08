@@ -67,7 +67,15 @@ function reportBlocks(d){
  groups.forEach((g,index)=>{const p=g.rows[0],info=paymentDateInfo(p),amount=g.rows.reduce((n,x)=>n+x.amount,0);blocks.push({id:'payment:'+g.rows.map(x=>x.id).sort().join('|'),day:info.day,rank:info.rank,order:index,type:'payment',rows:[{type:'payment',day:info.day,dateLabel:info.label,content:friendlyPaymentNote(p)||'Thu tiền',quantity:'–',price:'–',amount:-amount}]});});
  return blocks.sort((a,b)=>a.rank-b.rank||a.day.localeCompare(b.day)||((a.type==='order'?0:1)-(b.type==='order'?0:1))||a.id.localeCompare(b.id,'vi'));
 }
-function reportRows(d){let number=0;return reportBlocks(d).flatMap(block=>block.rows.map((row,i)=>({...row,number:++number,blockId:block.id,blockStart:i===0,blockSize:block.rows.length,date:row.dateLabel||(row.day?date(row.day):(i===0?'Chưa rõ ngày':'')),cells:[String(number),row.dateLabel||(row.day?date(row.day):(i===0?'Chưa rõ ngày':'')),row.content,row.quantity,row.price,row.amount<0?reportNegative(row.amount):money(row.amount)]})));}
+function reportRows(d){
+ let number=0,previousDay='';
+ return reportBlocks(d).flatMap(block=>block.rows.map((row,i)=>{
+  const calendarDate=block.day?date(block.day):'';
+  const displayDate=calendarDate?(block.day===previousDay?'':calendarDate):(row.dateLabel||(i===0?'Chưa rõ ngày':''));
+  previousDay=block.day;
+  return {...row,number:++number,blockId:block.id,blockStart:i===0,blockSize:block.rows.length,calendarDate,date:displayDate,cells:[String(number),displayDate,row.content,row.quantity,row.price,row.amount<0?reportNegative(row.amount):money(row.amount)]};
+ }));
+}
 function reportOrderRows(d){return reportRows(d).map(r=>r.cells);}
 function reportSections(d){return [{title:'',headers:REPORT_HEADERS,rows:reportOrderRows(d),widths:REPORT_COLUMNS.widths,right:[3,4,5]}];}
 function reportContacts(d){return [[d.pt.type==='supplier'?'Nhà cung cấp':'Khách hàng',d.pt.name],['Điện thoại',d.pt.phone],['Địa chỉ',d.pt.address],['Ngày lập',date(today())]].filter(([,v])=>v!=null&&String(v).trim());}
@@ -93,7 +101,9 @@ function reportLayout(d){
   while(at<totalLines){let capacity=Math.floor((bodyBottom-y-18)/lineH);if(capacity<1){page.bodyEnd=y;start();capacity=Math.floor((bodyBottom-y-18)/lineH);}const take=Math.min(totalLines-at,capacity),height=take*lineH+18;
    if(row.type==='payment')rect(pad,y,inner,height,REPORT_COLORS.paid);else if(row.number%2===0)rect(pad,y,inner,height,REPORT_COLORS.stripe);
    const tone=row.type==='payment'?REPORT_COLORS.green:REPORT_COLORS.ink;
-   row.lines.forEach((ls,col)=>{const values=ls.slice(at,at+take);values.forEach((v,j)=>text(v,col===0?x[col]+widths[col]/2:col>=3?x[col+1]-padding:x[col]+padding,y+35+(take-values.length)*lineH/2+j*lineH,col===2?row.contentSize:bodySize,row.type==='payment',col===0?'center':col>=3?'right':'left',tone));});
+   // Each image/PDF page stands alone, including a continuation inside a long row.
+   const firstPageDate=!page.rows.length?row.calendarDate:'';
+   row.lines.forEach((ls,col)=>{const values=col===1&&firstPageDate?[firstPageDate]:ls.slice(at,at+take);values.forEach((v,j)=>text(v,col===0?x[col]+widths[col]/2:col>=3?x[col+1]-padding:x[col]+padding,y+35+(take-values.length)*lineH/2+j*lineH,col===2?row.contentSize:bodySize,row.type==='payment',col===0?'center':col>=3?'right':'left',tone));});
    if((continuedOrder||at>0)&&row.type!=='payment')text('(tiếp theo)',x[2]+padding,y+height-5,22,false,'left',REPORT_COLORS.navy);
    page.rows.push({...row,continued:continuedOrder||at>0,segmentStart:at,segmentCount:take});y+=height;at+=take;count++;if(at<totalLines){page.bodyEnd=y;start();}
   }
