@@ -3,6 +3,79 @@ const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function selectRows(rows,query={}){const {q='',sort='new',debt='any',overdue='any',reminded='any'}=query;const list=rows.filter(r=>normalize(r.search).includes(normalize(q))&&(debt==='any'||(debt==='open'?r.debt>0:r.debt<=0&&r.count>0))&&(overdue==='any'||(overdue==='yes'?r.overdue:!r.overdue))&&(reminded==='any'||(reminded==='yes'?r.reminded:!r.reminded)));const cmp={new:(a,b)=>b.at-a.at,old:(a,b)=>a.at-b.at,az:(a,b)=>a.name.localeCompare(b.name,'vi'),za:(a,b)=>b.name.localeCompare(a.name,'vi'),valueDesc:(a,b)=>b.value-a.value,valueAsc:(a,b)=>a.value-b.value,debtDesc:(a,b)=>b.debt-a.debt,debtAsc:(a,b)=>a.debt-b.debt}[sort]||((a,b)=>b.at-a.at);return list.sort((a,b)=>cmp(a,b)||String(a.id).localeCompare(String(b.id)));}
 root.TGUIR4={normalize,selectRows};if(typeof module!=='undefined')module.exports=root.TGUIR4;if(typeof document==='undefined')return;
 document.body.classList.add('ui-r4');const configs=new Map();let debtTab='all';
+
+let qpMode=false,qpReview=null,qpOwner=null,qpChecking=false;
+function qpCustomer(){return current==='customer-detail'&&partner(selectedCustomer)?.type==='customer'?selectedCustomer:null;}
+const qpSelected=new Set();
+const qpMethods=['Chuyển khoản','Tiền mặt','Khác'];
+const qpMoney=amount=>new Intl.NumberFormat('vi-VN',{maximumFractionDigits:8}).format(amount)+'đ';
+function qpOrder(id){const o=order(id),p=o&&partner(o.partnerId),amount=o?balance(o):0;return p?.type==='customer'&&p.id===qpCustomer()&&!o.cancelled&&Number.isFinite(amount)&&amount>0?{id:o.id,owner:o.partnerId,code:o.code||'',title:o.title||'Đơn hàng',customer:p.name,amount}:null;}
+function qpReset(){qpMode=false;qpOwner=null;qpSelected.clear();qpReview=null;}
+function qpTools(rows){
+ if(!qpMode)return rows.some(r=>qpOrder(r.id))?'<div class="qp-launch"><button type="button" class="btn" onclick="uiQPStart()">Chọn đơn đã thanh toán</button></div>':'';
+ const visible=new Set(rows.map(r=>r.id)),outside=[...qpSelected].filter(id=>!visible.has(id)).length,total=[...qpSelected].reduce((sum,id)=>sum+(qpOrder(id)?.amount||0),0);
+ return `<div class="qp-tools"><div class="qp-summary" role="status"><strong>${qpSelected.size} đơn · ${qpMoney(total)}</strong>${outside?` <small>(${outside} đơn ngoài bộ lọc)</small>`:''}</div><div class="actions"><button type="button" class="btn" onclick="uiQPCancel()">Bỏ chọn</button><button type="button" class="btn primary" ${qpSelected.size?'':'disabled'} onclick="uiQPReview()">Xem lại</button></div></div>`;
+}
+function qpRow(r,html){
+ if(!qpMode||qpOwner!==qpCustomer())return html;
+ const eligible=qpOrder(r.id);
+ return `<div class="qp-row">${eligible?`<label class="qp-check"><input type="checkbox" data-qp-order="${esc(r.id)}" aria-label="${esc('Chọn '+(eligible.code||eligible.title))}" ${qpSelected.has(r.id)?'checked':''} onchange="uiQPChange(this)"></label>`:'<span class="qp-check" aria-hidden="true"></span>'}${html}</div>`;
+}
+root.uiQPCustomerTools=(pid,rows)=>qpCustomer()===pid?qpTools(rows):'';
+root.uiQPCustomerCard=(pid,o,html)=>qpCustomer()===pid?qpRow(o,html):html;
+root.uiQPStart=()=>{const pid=qpCustomer();if(!pid||saving||!ready)return;qpOwner=pid;qpMode=true;render();};
+root.uiQPCancel=()=>{qpReset();render();};
+root.uiQPChange=input=>{
+ const oid=input.dataset.qpOrder;if(!qpMode||qpOwner!==qpCustomer()||!qpOrder(oid))return;
+ if(input.checked)qpSelected.add(oid);else qpSelected.delete(oid);
+ const toolbar=document.querySelector('.qp-tools');
+ if(toolbar)toolbar.outerHTML=qpTools([...document.querySelectorAll('[data-qp-order]')].map(el=>({id:el.dataset.qpOrder})));
+};
+root.uiQPReview=()=>{
+ if(!qpMode||qpOwner!==qpCustomer()||saving||!ready||!qpSelected.size)return;
+ const rows=[...qpSelected].map(qpOrder);
+ if(rows.some(r=>!r)){alert('Có đơn đã đổi trạng thái. Kiểm tra lại danh sách trước khi ghi sổ.');qpReset();render();return;}
+ qpReview=rows;
+ modal('Xác nhận các đơn đã thanh toán',`<form data-payment-entry onsubmit="uiQPConfirm(event)"><p>Chỉ ghi những khoản đã thực nhận. Mỗi đơn sẽ có một giao dịch bằng đúng số tiền còn thiếu.</p><ul class="qp-review-list">${rows.map(r=>`<li><span><b>${esc(r.customer)}</b> · ${esc(r.code?r.code+' · ':'')}${esc(r.title)}</span><strong>${qpMoney(r.amount)}</strong></li>`).join('')}</ul><p><b>Tổng ghi thu: ${qpMoney(rows.reduce((n,r)=>n+r.amount,0))}</b></p><div class="fields"><label class="field">Ngày nhận tiền thực tế<input type="date" name="date" required></label><label class="field">Hình thức<select name="method" required><option value="">Chọn hình thức</option>${qpMethods.map(m=>`<option>${m}</option>`).join('')}</select></label></div><p class="hint">Các đơn khác ngày hoặc hình thức thì ghi thành lượt riêng.</p><div class="foot"><button class="btn" type="button" onclick="closeModal()">Quay lại</button><button class="btn primary" type="submit">Xác nhận ghi thu</button></div></form>`);
+};
+root.uiQPConfirm=async event=>{
+ event.preventDefault();if(qpChecking||saving||!ready||!qpMode||qpOwner!==qpCustomer()||!qpReview?.length)return;
+ const form=event.target,rows=qpReview,fields=new FormData(form),day=fields.get('date'),method=fields.get('method');
+ if(typeof day!=='string'||!day||excelDate(day)!==day||day>today()||!qpMethods.includes(method))return alert('Kiểm tra ngày nhận tiền thực tế và hình thức thanh toán.');
+ const sync=root.tgDeviceSync;
+ if(sync){
+  const button=form.querySelector('button[type=submit]');
+  qpChecking=true;
+  if(button)button.disabled=true;
+  try{
+   const {meta}=await sync.store.read();
+   if(meta?.enabled){
+    if(!navigator.onLine||!meta.approved||meta.bootstrapPending||meta.conflict)throw Error('not-ready');
+    const remote=await sync.engine.call(meta,'/api/sync/status');
+    if(!Number.isSafeInteger(remote.sequence))throw Error('bad-sequence');
+    if(!form.closest('#modal.open')||rows!==qpReview||qpOwner!==qpCustomer())return;
+    if(remote.sequence!==meta.cursor){
+     qpReview=null;closeModal(true);
+     void sync.engine.tick();
+     return alert('Có dữ liệu mới từ thiết bị khác. Chờ đồng bộ xong rồi bấm Xem lại trước khi ghi thu.');
+    }
+   }
+  }catch{
+   if(form.closest('#modal.open')&&rows===qpReview)alert('Chưa kiểm tra được dữ liệu đồng bộ. Kiểm tra kết nối và thử lại; chưa ghi thu.');
+   return;
+  }finally{qpChecking=false;if(button)button.disabled=false;}
+ }
+ if(saving||!ready||!form.closest('#modal.open')||rows!==qpReview||qpOwner!==qpCustomer())return;
+ if(rows.some(r=>{const latest=qpOrder(r.id);return !latest||latest.owner!==r.owner||latest.amount!==r.amount;})){
+  qpReview=null;closeModal(true);return alert('Số dư đã thay đổi. Bấm Xem lại để đối chiếu trước khi ghi nhận.');
+ }
+ if(rows.some(r=>state.payments.some(p=>p.orderId===r.id&&p.date===day&&p.method===method&&p.amount===r.amount))&&!confirm('Có khoản thu trùng ngày, hình thức và số tiền với giao dịch cũ. Chỉ tiếp tục nếu đây là các khoản thu riêng đã đối chiếu.'))return;
+ // One atomic ledger save; payments have no grouping ID and stay independent.
+ const now=new Date().toISOString();
+ state.payments.push(...rows.map(r=>({id:id(),orderId:r.id,amount:r.amount,date:day,method,note:'',enteredAt:now,updatedAt:now})));
+ if(await commit()){qpReset();closeModal(true);render();toast('Đã ghi thu đủ '+rows.length+' đơn');}
+};
+
 const sorts={new:'Mới nhất',old:'Cũ nhất',az:'Tên A–Z',za:'Tên Z–A',valueDesc:'Giá trị cao–thấp',valueAsc:'Giá trị thấp–cao',debtDesc:'Công nợ cao–thấp',debtAsc:'Công nợ thấp–cao'};
 const icon=(kind)=>kind==='person'?'<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22v-4a8 8 0 0 1 16 0v4M8 20v-3m8 3v-3"/></svg>':kind==='file'?'<svg viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
 const when=v=>v?new Date(v).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Chưa có giờ cập nhật';
@@ -21,7 +94,7 @@ function view(){const c=context(),q=config(),ordersMode=current==='orders',suppl
 root.uiR4Set=(key,value)=>{const active=document.activeElement,start=active?.selectionStart;config()[key]=value;render();if(key==='q'){const input=document.getElementById('r4Search');input?.focus();if(typeof start==='number')input?.setSelectionRange(start,start);}};
 root.uiR4Clear=()=>{const q=config();Object.assign(q,{q:'',debt:current==='orders'?'open':'any',overdue:'any',reminded:'any'});render();};
 root.uiR4DebtTab=value=>{debtTab=value;tab('debt-center');};
-const oldRender=render;render=function(...args){const result=oldRender(...args);if(['customers','suppliers','collections','supplier-debts','orders','debt-center','overdue'].includes(current))document.getElementById('content').innerHTML=view();document.getElementById('overdueMenuLink')?.remove();if(current==='dashboard'){const drawings=['<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>','<circle cx="10" cy="7" r="4"/><path d="M2 21v-3a8 8 0 0 1 16 0v3M18 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 3 5"/>','<path d="M3 7h18v15H3zM4 7V4l14-2v5M15 12h7v6h-7z"/><circle cx="18" cy="15" r=".6"/>','<path d="M2 5h12v13H2zM14 10h5l3 5v3h-8"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'];document.querySelectorAll('.pilot-stats .stat').forEach((b,i)=>{if(!b.querySelector('.r4-stat-icon'))b.insertAdjacentHTML('afterbegin','<i class="r4-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+drawings[i]+'</svg></i>');});const box=document.querySelector('.recent-orders');if(box){const data=new Map(models(true).map(r=>[r.id,r]));box.classList.add('r4-recent');const list=box.querySelector('.recent-order-list');if(list)list.innerHTML=TGDashboardUI.recentOrders(state).map(r=>data.get(r.order.id)).filter(Boolean).map(r=>orderRow(r,true)).join('');}}return result;};
+const oldRender=render;render=function(...args){if(qpMode&&qpOwner!==qpCustomer()){if(qpReview&&document.querySelector('#modal.open form[onsubmit="uiQPConfirm(event)"]'))closeModal(true);qpReset();}const result=oldRender(...args);if(['customers','suppliers','collections','supplier-debts','orders','debt-center','overdue'].includes(current))document.getElementById('content').innerHTML=view();document.getElementById('overdueMenuLink')?.remove();if(current==='dashboard'){const drawings=['<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>','<circle cx="10" cy="7" r="4"/><path d="M2 21v-3a8 8 0 0 1 16 0v3M18 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 3 5"/>','<path d="M3 7h18v15H3zM4 7V4l14-2v5M15 12h7v6h-7z"/><circle cx="18" cy="15" r=".6"/>','<path d="M2 5h12v13H2zM14 10h5l3 5v3h-8"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'];document.querySelectorAll('.pilot-stats .stat').forEach((b,i)=>{if(!b.querySelector('.r4-stat-icon'))b.insertAdjacentHTML('afterbegin','<i class="r4-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+drawings[i]+'</svg></i>');});const box=document.querySelector('.recent-orders');if(box){const data=new Map(models(true).map(r=>[r.id,r]));box.classList.add('r4-recent');const list=box.querySelector('.recent-order-list');if(list)list.innerHTML=TGDashboardUI.recentOrders(state).map(r=>data.get(r.order.id)).filter(Boolean).map(r=>orderRow(r,true)).join('');}}return result;};
 const oldSync=root.updateSyncHeader;root.updateSyncHeader=function(...args){oldSync?.(...args);const b=document.getElementById('headerSync');if(!b)return;const mode=b.dataset.mode,svg={synced:'<circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/>',busy:'<path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 3M4 16l3 3a7 7 0 0 0 12-3"/>',waiting:'<path d="M7 18H5a4 4 0 1 1 1-8 6 6 0 0 1 11-2 4 4 0 0 1 3 6"/><circle cx="16" cy="17" r="5"/><path d="M16 14v3h2"/>',error:'<circle cx="12" cy="12" r="9"/><path d="M12 6v8m0 3v1"/>'}[mode]||'';b.querySelector('svg').innerHTML=svg;b.onclick=()=>{if(root.tgSyncMenuButton){root.tgSyncMenuButton.click();return;}root.showIsolatedSyncPreview('sync');};};root.updateSyncHeader();
 // UI only: this exact hotfix host has no Cloud target or authenticated session.
 root.showIsolatedSyncPreview=function(tab='devices'){
