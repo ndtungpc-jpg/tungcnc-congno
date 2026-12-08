@@ -162,7 +162,7 @@ body.ui-r4:not([data-theme=light]):not([data-theme=moss]):not([data-theme=mono])
 .qp-summary small{display:block}
 .qp-tools .actions{display:flex;gap:6px}
 .qp-row{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:5px}
-.qp-row .r4-row.r4-order{grid-template-columns:minmax(0,1fr)}
+.qp-row .customer-order-card{width:100%;min-width:0}
 .qp-check{display:grid;place-items:center;align-self:stretch;min-height:44px;cursor:pointer}
 .qp-check input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0}
 .qp-review-list{list-style:none;padding:0;max-height:40dvh;overflow:auto}
