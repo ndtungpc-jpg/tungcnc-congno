@@ -18,29 +18,28 @@ function scrollStatementModel(d){
  }).sort((a,b)=>a.day.localeCompare(b.day));
  const sum=arr=>arr.reduce((s,x)=>s+x.amount,0),matches=(a,b)=>Math.abs(a-b)<=1e-6+Number.EPSILON*Math.max(Math.abs(a),Math.abs(b))*8;
  if(!matches(sum(receipts),d.received)||!matches(sum(orders.flatMap(x=>x.rows)),d.gross)||!matches(d.gross-d.received,d.remaining))throw Error('Số liệu không khớp. Chưa xuất bảng.');
- const years=new Set([...orders,...receipts].map(x=>x.day.slice(0,4)).filter(Boolean));
- const year=years.size===1?[...years][0]:'';
- const dateLines=day=>day?(year?[day.slice(8,10)+'/'+day.slice(5,7)]:[day.slice(8,10)+'/'+day.slice(5,7),day.slice(0,4)]):['Chưa rõ','ngày'];
- return {orders,receipts,scoped,year,dateLines,cash,d};
+ const dateLines=day=>day?[day.slice(8,10)+'/'+day.slice(5,7),day.slice(0,4)]:['Chưa rõ','ngày'];
+ return {orders,receipts,scoped,dateLines,cash,d};
 }
 function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
- const W=960,M=30,P=16,L=44,body=34,inner=W-2*M,columns=[M,M+142,M+550,M+720,W-M];
- const palette={navy:'#132948',ink:'#18232f',line:'#c4d4dc',head:'#e8f0f4',stripe:'#f6f9fb',green:'#285e49',paid:'#f0f7f1',red:'#9a2828'};
+ const W=960,M=10,P=14,L=32,body=30,inner=W-2*M,columns=[M,117,560,726,W-M];
+ const palette={ink:'#222222',line:'#a4a4a4',head:'#e3e3e3',stripe:'#f3f3f3',muted:'#484848',red:'#a51e20'};
  const wrap=(v,w,size=body,bold=false)=>{ctx.font=(bold?'700 ':'400 ')+size+'px Arial';const lines=[];for(const s of String(v??'').split('\n')){let line='';for(const word of s.split(/\s+/u)){if(ctx.measureText(line?line+' '+word:word).width<=w){line=line?line+' '+word:word;continue}if(line){lines.push(line);line=''}for(const ch of word){if(line&&ctx.measureText(line+ch).width>w){lines.push(line);line=''}line+=ch;}}lines.push(line);}return lines;};
  const tableW=i=>columns[i+1]-columns[i]-P*2;
- const names=wrap((model.d.pt.type==='supplier'?'Nhà cung cấp: ':'Khách hàng: ')+model.d.pt.name,inner-2*P,35,true);
- const headerH=250+names.length*43;
- const row=(type,day,lines,first=false)=>({type,day,lines,first,height:Math.max(1,...lines.map(ls=>ls.length),first?model.dateLines(day).length:1)*L+20});
+ const names=wrap((model.d.pt.type==='supplier'?'Nhà cung cấp: ':'Khách hàng: ')+model.d.pt.name,inner-215,29,true);
+ const headerH=148+names.length*33;
+ const row=(type,day,lines,first=false)=>({type,day,lines,first,height:Math.max(1,...lines.map(ls=>ls.length),first?model.dateLines(day).length:1)*L+15});
  const orders=model.orders.map(block=>block.rows.flatMap((r,i)=>{
-  const content=wrap(r.content,tableW(1)),qty=wrap(r.quantity,tableW(2),30),amount=wrap(model.cash(r.amount).replace(/ đ$/,''),tableW(3),30,true),out=[];
+  const display=r.compactQuote?r.content.replace(/ · (?=[\d.,]+(?:×[\d.,]+)? mm)/u,'\n'):r.content;
+  const content=wrap(display,tableW(1)),qty=wrap(r.quantity,tableW(2)),amount=wrap(model.cash(r.amount).replace(/ đ$/,''),tableW(3)),out=[];
   for(let at=0;at<content.length;at+=37)out.push(row('order',block.day,[[],(at?['(tiếp theo)']:[]).concat(content.slice(at,at+37)),at?[]:qty,at?[]:amount],i===0&&at===0));return out;
  }));
  if(!orders.length)orders.push([row('empty','',[[],['Không có đơn còn nợ'],[],[]])]);
  const receipts=model.receipts.map(r=>[row('payment',r.day,[[],wrap(r.method,columns[3]-columns[1]-P*2),[],wrap(model.cash(r.amount),tableW(3),30,true)],true)]);
  const h=rows=>rows.reduce((n,r)=>n+r.height,0),limit=maxHeight-headerH-390,pages=[{blocks:[],used:0}];let page=pages[0];
- function push(rows){const type=rows[0].type,needed=h(rows),head=type==='payment'&&!page.blocks.some(x=>x[0].type==='payment')?124:0;
+ function push(rows){const type=rows[0].type,needed=h(rows),head=type==='payment'&&!page.blocks.some(x=>x[0].type==='payment')?49:0;
   if(page.used&&page.used+needed+head>limit){page={blocks:[],used:0};pages.push(page);}
-  const extra=type==='payment'&&!page.blocks.some(x=>x[0].type==='payment')?124:0;
+  const extra=type==='payment'&&!page.blocks.some(x=>x[0].type==='payment')?49:0;
   if(needed+extra<=limit){page.blocks.push(rows);page.used+=needed+extra;return;}
   if(rows.length===1)throw Error('Một dòng vượt chiều cao ảnh cho phép.');
   for(const r of rows)push([r]);
@@ -52,26 +51,26 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
   a.blocks.pop();b.blocks.unshift(last);a.used-=h(last);b.used+=h(last);
  }}
  return {width:W,maxHeight,pages:pages.map((page,pageIndex)=>{
-  const ops=[];let y=146,day=null,hadPayment=false,stripe=0;
+  const ops=[];let y=127,day=null,hadPayment=false,stripe=0;
   const rect=(x,y,w,h,color)=>ops.push({kind:'rect',x,y,w,h,color});
   const text=(value,x,y,size=body,bold=false,align='left',color=palette.ink)=>ops.push({kind:'text',value:String(value),x,y,size,bold,align,color});
   const line=(x,y,w,h=1)=>rect(x,y,w,h,palette.line);
-  ops.push({kind:'logo',x:M,y:28,w:80,h:80});
-  text('TÙNG GIANG CNC',M+101,60,31,true,'left',palette.navy);
-  text('BẢNG THỐNG KÊ CÔNG NỢ',M+101,110,42,true,'left',palette.navy);
-  for(const n of names){text(n,M+P,y,35,true);y+=43;}
-  text('Ngày lập: '+date(today())+(model.year?'  ·  Năm đơn và khoản thu: '+model.year:''),M+P,y,28);
-  y+=26;
-  const headings=(pay=false)=>{const hi=62;rect(M,y,inner,hi,palette.head);for(const x of (pay?columns.filter((_,i)=>i!==2):columns))line(x,y,1,hi);
-   text(pay?'Ngày thu':'Ngày',(columns[0]+columns[1])/2,y+41,29,true,'center',palette.navy);
-   text(pay?'Hình thức thanh toán':'Nội dung',(columns[1]+columns[pay?3:2])/2,y+41,29,true,'center',palette.navy);
-   if(!pay)text('KL/ĐVT',(columns[2]+columns[3])/2,y+41,29,true,'center',palette.navy);
-   text('Thành tiền',columns[4]-P,y+41,29,true,'right',palette.navy);y+=hi;
-  };
-  if(page.blocks[0]?.[0]?.type!=='payment')headings();
+  ops.push({kind:'logo',x:M,y:10,w:75,h:75});
+  text('TÙNG GIANG CNC',103,36,26,true);
+  text('BẢNG THỐNG KÊ CÔNG NỢ',103,75,34,true);
+  rect(M,95,inner,1,palette.ink);
+  text(date(today()),W-M,134,27,false,'right');
+  for(const n of names){text(n,M,y+7,29,true);y+=33;}
+  y-=8;
+  if(page.blocks[0]?.[0]?.type!=='payment'){
+   const hi=53;rect(M,y,inner,hi,palette.head);line(M,y,inner);
+   for(const x of columns)line(x,y,1,hi);
+   ['Ngày','Nội dung','KL/ĐVT','Thành tiền'].forEach((v,i)=>text(v,(columns[i]+columns[i+1])/2,y+36,29,true,'center'));
+   y+=hi;
+  }
   for(const group of page.blocks){
    const p=group[0].type==='payment';
-   if(p&&!hadPayment){y+=15;text('CÁC KHOẢN ĐÃ THANH TOÁN',M+P,y+34,29,true,'left',palette.green);y+=47;headings(true);hadPayment=true;day=null;}
+   if(p&&!hadPayment){rect(M,y,inner,49,palette.head);line(M,y,inner);line(M,y,1,49);line(W-M,y,1,49);text('CHI TIẾT THANH TOÁN',M+P,y+34,29,true);y+=49;hadPayment=true;day=null;stripe=0;}
    ++stripe;
    for(let i=0;i<group.length;i++){
     const r=group[i],rowH=r.height;
@@ -79,24 +78,29 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
     const shouldDate=r.type!=='empty'&&(p||((r.first||firstOnPage)&&(day!==r.day||!r.day||firstOnPage)));
     const shown=shouldDate?model.dateLines(r.day):[];
     const cells=[shown,...r.lines.slice(1)];
-    const actualH=Math.max(rowH,shown.length*L+20);
-    if(p||stripe%2===0)rect(M,y,inner,actualH,p?palette.paid:palette.stripe);
+    const actualH=Math.max(rowH,shown.length*L+15);
+    if(stripe%2===0)rect(M,y,inner,actualH,palette.stripe);
     line(M,y,inner);
     for(const x of (p?columns.filter((_,j)=>j!==2):columns))line(x,y,1,actualH);
     cells.forEach((ls,j)=>ls.forEach((s,k)=>{const align=j===0||j===2?'center':j===3?'right':'left',x=j===3?columns[4]-P:j===1?columns[1]+P:(columns[j]+columns[j+1])/2;
-     text(s,x,y+(actualH-ls.length*L)/2+33+k*L,j===1?34:j===0?28:30,j===3,align,p?palette.green:palette.ink);}));
+     const second=j===0&&k===1||j===1&&/^\d+[\d.,]*×[\d.,]+/.test(s);text(s,x,y+(actualH-ls.length*L)/2+25+k*L,second?26:30,false,align,second?palette.muted:palette.ink);}));
     if(shouldDate)day=r.day;y+=actualH;
    }
   }
-  line(M,y,inner);y+=22;
+  line(M,y,inner);
   const final=pageIndex===pages.length-1;
   if(final){
-   if(model.scoped){for(const note of wrap('Chỉ tính tiền thu thuộc các đơn trong bảng.',inner-P*2,26)){text(note,M+P,y+28,26,false,'left',palette.green);y+=32;}y+=12;}
-   [['Tổng tiền các đơn còn nợ',model.d.gross],['Tổng tiền đã thanh toán',model.d.received],['CÒN PHẢI THANH TOÁN',model.d.remaining]].forEach(([label,value],i)=>{const last=i===2,hh=last?76:61;rect(M,y,inner,hh,last?palette.head:palette.stripe);text(label,M+P,y+(last?49:40),last?35:31,true,'left',last?palette.red:palette.ink);text(model.cash(value),W-M-P,y+(last?49:40),last?40:34,true,'right',last?palette.red:palette.ink);y+=hh;});
+   if(model.scoped){for(const note of wrap('Chỉ tính tiền thu thuộc các đơn trong bảng.',inner-P*2,24)){text(note,M+P,y+28,24,false,'left',palette.muted);y+=33;}line(M,y,inner);}
+   const totals=[['Tổng tiền các đơn còn nợ',model.d.gross],['Tổng tiền đã thanh toán',model.d.received],['CÒN PHẢI THANH TOÁN',model.d.remaining]];
+   totals.forEach(([label,value],i)=>{const last=i===2,hh=last?60:55;
+    if(i===0){rect(M,y,inner,hh,palette.head);line(M,y,1,hh);line(W-M,y,1,hh);}
+    line(M,y,inner);
+    text(label,M+P,y+(last?43:36),last?32:29,i!==1,'left',last?palette.red:palette.ink);
+    text(last?model.cash(value):model.cash(value).replace(/ đ$/,''),W-M-P,y+(last?43:36),last?37:33,true,'right',last?palette.red:palette.ink);y+=hh;
+   });
   }
-  y+=26;text('Tùng Giang CNC · Cảm ơn Quý khách!',M+P,y+24,24,false,'left',palette.navy);
-  if(pages.length>1)text('Ảnh '+(pageIndex+1)+'/'+pages.length,W-M-P,y+24,24,true,'right',palette.navy);
-  const height=y+48;if(height>maxHeight)throw Error('Ảnh vượt giới hạn chiều cao.');
+  if(pages.length>1){text('Ảnh '+(pageIndex+1)+'/'+pages.length,W-M-P,y+23,22,true,'right',palette.muted);y+=30;}
+  const height=y+10;if(height>maxHeight)throw Error('Ảnh vượt giới hạn chiều cao.');
   return {height,ops,orders:page.blocks.filter(b=>b[0].type==='order').length,summary:final};
  })};
 }
