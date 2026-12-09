@@ -2,7 +2,7 @@
 // Self-contained fixture: no database, auth, service worker, or network calls.
 let state={partners:[],orders:[],payments:[],audit:[]};
 const unsupported=()=>{throw Error('Bản thử chỉ đọc.');};
-var paymentsCardsView=unsupported,formPayment=unsupported,removePayment=unsupported,restoreTrash=unsupported,trashView=unsupported;
+var printSupplier=unsupported,paymentsCardsView=unsupported,formPayment=unsupported,removePayment=unsupported,restoreTrash=unsupported,trashView=unsupported;
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});
 const excelDate=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';const a=new Date(s+'T00:00:00Z');return Number.isFinite(+a)&&a.toISOString().slice(0,10)===s?s:'';};
 const date=s=>excelDate(s)?s.split('-').reverse().join('/'):'Chưa rõ ngày';
