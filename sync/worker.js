@@ -55,6 +55,34 @@ function deltaSql(kinds,appendChanges=null){
  return `WITH input(op,patch) AS (VALUES(?,?)),candidate AS MATERIALIZED (SELECT ${dataExpr} AS data,json_patch(s.versions,input.patch) AS versions FROM sync_state s,input WHERE s.id=1 AND s.version=?)
  UPDATE sync_state SET version=?,data=(SELECT data FROM candidate),versions=(SELECT versions FROM candidate),last_op=? WHERE id=1 AND version=? AND EXISTS(SELECT 1 FROM candidate WHERE length(CAST(data AS BLOB))<=5000000 AND length(CAST(data AS BLOB))+length(CAST(versions AS BLOB))+length(?)<=1900000)`;
 }
+// Opt-in compatibility bridge. Keep the v1 API, sequence and receipts; no client re-import.
+const PAGED_MARKER='!tg:ledger-pages:v1!', PAGE_CHARS=120000, MAX_PAGES=48;
+async function pagedLedger(db){
+ const {results}=await db.prepare('SELECT s.version,s.data,s.versions,p.part,p.body FROM sync_state s LEFT JOIN sync_ledger_pages p ON s.data=? AND p.generation=s.version WHERE s.id=1 ORDER BY p.part').bind(PAGED_MARKER).all();
+ const head=results[0];if(!head)throw Error('Missing ledger head');
+ if(head.data!==PAGED_MARKER){if(results.length!==1||head.part!=null)throw Error('Unexpected ledger pages');return {version:head.version,data:JSON.parse(head.data),versions:JSON.parse(head.versions),legacy:true};}
+ const m=JSON.parse(head.versions);
+ if(!Number.isSafeInteger(m.count)||m.count<1||m.count>MAX_PAGES||results.length!==m.count||results.some((p,i)=>p.part!==i||typeof p.body!=='string'||p.body.length>PAGE_CHARS))throw Error('Incomplete ledger pages');
+ const body=results.map(p=>p.body).join('');
+ if(await hash(body)!==m.hash)throw Error('Invalid ledger page digest');
+ return {version:head.version,...JSON.parse(body),legacy:false};
+}
+async function writePaged(db,row,data,versions,op,digest,receipt,now){
+ if(enc.encode(JSON.stringify(data)).byteLength>5000000)return null; // existing client safety boundary; paged v2 client follows separately
+ const body=JSON.stringify({data,versions}),parts=[];
+ for(let i=0;i<body.length;){let end=Math.min(i+PAGE_CHARS,body.length);if(end<body.length&&/[\uD800-\uDBFF]/.test(body[end-1]))end--;parts.push(body.slice(i,end));i=end;}
+ if(!parts.length||parts.length>MAX_PAGES)return null;
+ const n=row.version+1,id=op.operationId,marker=JSON.stringify({count:parts.length,hash:await hash(body)});
+ // Cloudflare D1 batch rolls back all statements on any error. Never advance the cursor without its receipt and every page.
+ const update=db.prepare('UPDATE sync_state SET version=?,data=?,versions=?,last_op=? WHERE id=1 AND version=?').bind(n,PAGED_MARKER,marker,id,row.version);
+ const archive=row.legacy?[db.prepare('INSERT OR IGNORE INTO sync_ledger_legacy_checkpoint(id,version,data,versions,last_op) SELECT id,version,data,versions,last_op FROM sync_state WHERE id=1 AND version=? AND data<>?').bind(row.version,PAGED_MARKER)]:[];
+ const committed='EXISTS(SELECT 1 FROM sync_state WHERE id=1 AND version=? AND last_op=?)';
+ const pages=parts.map((piece,j)=>db.prepare('INSERT INTO sync_ledger_pages(generation,part,body) SELECT ?,?,? WHERE '+committed).bind(n,j,piece,n,id));
+ const log=db.prepare('INSERT INTO sync_operations(operation_id,device_id,payload_hash,sequence,body,at) SELECT ?,?,?,?,?,? WHERE '+committed).bind(id,op.deviceId,digest,n,receipt,now,n,id);
+ // Keep the immediately preceding committed generation as a recovery checkpoint; the immutable pre-activation row is archived separately.
+ const prune=db.prepare('DELETE FROM sync_ledger_pages WHERE generation<? AND '+committed).bind(n-1,n,id);
+ const result=await db.batch([...archive,update,...pages,log,prune]);return result[archive.length].meta.changes>0;
+}
 function unhex(s){if(typeof s!=='string'||!/^([a-f0-9]{2})+$/.test(s))throw Error('Signature invalid');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16))}
 export default {async fetch(request,env){const origin=request.headers.get('Origin'),url=new URL(request.url);const h={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'},out=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:h}),rawOut=text=>new Response(text,{headers:h});if(!ORIGINS.has(origin)&&origin!==env.PAIRING_ORIGIN)return out({error:'Origin not allowed'},403);Object.assign(h,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Device-Id, X-Time, X-Nonce, X-Signature'});if(request.method==='OPTIONS')return new Response(null,{status:204,headers:h});
 try{
@@ -113,18 +141,27 @@ try{
  if(result[0].meta.changes)return out({status:'accepted',sequence:1,snapshotHash:p.snapshotHash},201);
  const done=await env.DB.prepare('SELECT device_id,payload_hash,sequence FROM sync_operations WHERE operation_id=?').bind(p.operationId).first();if(done&&done.device_id===d.id&&done.payload_hash===digest)return out({status:'duplicate',sequence:done.sequence,snapshotHash:p.snapshotHash});return out({error:'D1 hoặc quyền đã đổi; xem trước lại, chưa ghi đè'},409);
  }
- if(url.pathname==='/api/sync/snapshot'&&request.method==='GET'){const s=await env.DB.prepare('SELECT version,data,versions FROM sync_state WHERE id=1').first();return rawOut('{\"sequence\":'+s.version+',\"data\":'+s.data+',\"versions\":'+s.versions+'}');}
- if(url.pathname==='/api/sync/status'&&request.method==='GET'){const s=await env.DB.prepare('SELECT version,data FROM sync_state WHERE id=1').first();return out({schemaVersion:1,sequence:s.version,summary:summaryServer(JSON.parse(s.data))});}
+ const paged=env.TG_PAGED_LEDGER==='true'&&env.INITIAL_CHUNKS_ENABLED!=='true'&&env.PUBLIC_INITIAL_BOOTSTRAP==='disabled';
+ if(url.pathname==='/api/sync/snapshot'&&request.method==='GET'){if(paged){const s=await pagedLedger(env.DB);return out({sequence:s.version,data:s.data,versions:s.versions});}const s=await env.DB.prepare('SELECT version,data,versions FROM sync_state WHERE id=1').first();return rawOut('{\"sequence\":'+s.version+',\"data\":'+s.data+',\"versions\":'+s.versions+'}');}
+ if(url.pathname==='/api/sync/status'&&request.method==='GET'){if(paged){const s=await pagedLedger(env.DB);return out({schemaVersion:1,sequence:s.version,summary:summaryServer(s.data)});}const s=await env.DB.prepare('SELECT version,data FROM sync_state WHERE id=1').first();return out({schemaVersion:1,sequence:s.version,summary:summaryServer(JSON.parse(s.data))});}
  if(url.pathname==='/api/sync/pull'&&request.method==='GET'){
  const after=Number(url.searchParams.get('after')||0);if(!Number.isSafeInteger(after)||after<0)return out({error:'Invalid cursor'},400);const head=await env.DB.prepare('SELECT version FROM sync_state WHERE id=1').first();if(after>head.version)return out({status:'conflict',error:'Máy chủ có cursor cũ hơn thiết bị; dừng và đối soát phục hồi, không tự bỏ dữ liệu',sequence:head.version,clientCursor:after},409);const rows=await env.DB.prepare('SELECT sequence,body FROM sync_operations WHERE sequence>? ORDER BY sequence LIMIT 30').bind(after).all();return rawOut('{\"operations\":['+rows.results.map(x=>x.body.slice(0,-1)+',\"sequence\":'+x.sequence+'}').join(',')+'],\"hasMore\":'+(rows.results.length===30)+'}');}
  if(url.pathname==='/api/sync/push'&&request.method==='POST'){
  const op=JSON.parse(raw);if(['type','snapshot','versions','bootstrapMode','target','backupRef'].some(k=>Object.hasOwn(op,k)))return out({error:'Reserved bootstrap fields in delta'},400);if(op.schemaVersion!==1||op.deviceId!==d.id||typeof op.operationId!=='string'||!/^[a-f0-9-]{36}$/.test(op.operationId)||!Array.isArray(op.changes)||!op.changes.length||op.changes.length>2000)return out({error:'Invalid operation'},400);const digest=await hash(C.canonical(op));
  const old=await env.DB.prepare('SELECT device_id,payload_hash,sequence FROM sync_operations WHERE operation_id=?').bind(op.operationId).first();if(old)return old.device_id===d.id&&old.payload_hash===digest?out({status:'duplicate',sequence:old.sequence}):out({error:'Operation ID collision'},409);
  for(let attempt=0;attempt<4;attempt++){
- const row=await env.DB.prepare(VALIDATION_SQL).bind(JSON.stringify(op.changes.map(c=>C.key(c.kind,c.id)))).first();if(!row.valid_shape)return out({error:'Kho máy chủ không hợp lệ; giữ nguyên dữ liệu'},500);const state=JSON.parse(row.validation),versions=JSON.parse(row.versions),seen=new Set();
- for(const c of op.changes){if(!C.kinds.includes(c.kind)||typeof c.id!=='string'||!c.id||c.id.length>250||!Number.isSafeInteger(c.baseVersion)||c.baseVersion<0||c.payload!==null&&(typeof c.payload!=='object'||Array.isArray(c.payload)||C.rid(c.payload)!==c.id))return out({error:'Invalid record'},400);const k=C.key(c.kind,c.id);if(seen.has(k))return out({error:'Duplicate record in transaction'},400);seen.add(k);if((versions[k]||0)!==c.baseVersion){const full=await env.DB.prepare(`SELECT r.value AS record FROM sync_state,json_each(data,'$.${c.kind}') r WHERE sync_state.id=1 AND ${sqlRecordId('r.value')}=? LIMIT 1`).bind(c.id).first();return out({status:'conflict',error:'Record version conflict',sequence:row.version,record:{kind:c.kind,id:c.id,version:versions[k]||0,server:full?JSON.parse(full.record):null,local:c.payload}},409);}}
+ const row=paged?await pagedLedger(env.DB):await env.DB.prepare(VALIDATION_SQL).bind(JSON.stringify(op.changes.map(c=>C.key(c.kind,c.id)))).first();if(!paged&&!row.valid_shape)return out({error:'Kho máy chủ không hợp lệ; giữ nguyên dữ liệu'},500);const state=paged?row.data:JSON.parse(row.validation),versions=paged?row.versions:JSON.parse(row.versions),seen=new Set();
+ for(const c of op.changes){if(!C.kinds.includes(c.kind)||typeof c.id!=='string'||!c.id||c.id.length>250||!Number.isSafeInteger(c.baseVersion)||c.baseVersion<0||c.payload!==null&&(typeof c.payload!=='object'||Array.isArray(c.payload)||C.rid(c.payload)!==c.id))return out({error:'Invalid record'},400);const k=C.key(c.kind,c.id);if(seen.has(k))return out({error:'Duplicate record in transaction'},400);seen.add(k);if((versions[k]||0)!==c.baseVersion){const server=paged?(state[c.kind]||[]).find(r=>C.rid(r)===c.id)||null:await env.DB.prepare(`SELECT r.value AS record FROM sync_state,json_each(data,'$.${c.kind}') r WHERE sync_state.id=1 AND ${sqlRecordId('r.value')}=? LIMIT 1`).bind(c.id).first().then(r=>r?JSON.parse(r.record):null);return out({status:'conflict',error:'Record version conflict',sequence:row.version,record:{kind:c.kind,id:c.id,version:versions[k]||0,server,local:c.payload}},409);}}
  let next;try{next=C.validate(applyServer(state,op.changes));}catch(e){return out({status:'conflict',error:e.message,summary:C.summary(state)},409);}const appendOnly=op.changes.length<=15&&op.changes.every(c=>c.payload!==null&&!(versions[C.key(c.kind,c.id)]||0)&&['partners','orders','payments','audit','trash'].includes(c.kind));for(const c of op.changes)versions[C.key(c.kind,c.id)]=(versions[C.key(c.kind,c.id)]||0)+1;
  const saved={...op,changes:op.changes.map(c=>({...c,version:versions[C.key(c.kind,c.id)]}))};if(enc.encode(JSON.stringify(saved)+digest+d.id+op.operationId).length>1900000)return out({error:'Biên nhận vượt giới hạn dòng D1 an toàn; giữ nguyên hàng đợi'},413);
+ if(paged){
+  const result=await writePaged(env.DB,row,next,versions,op,digest,JSON.stringify(saved),now);
+  if(result===null)return out({error:'Sổ vượt giới hạn của ứng dụng hiện tại; giữ nguyên dữ liệu và hàng đợi'},413);
+  if(result)return out({status:'accepted',sequence:row.version+1},201);
+  const concurrent=await env.DB.prepare('SELECT payload_hash,sequence FROM sync_operations WHERE operation_id=?').bind(op.operationId).first();
+  if(concurrent)return concurrent.payload_hash===digest?out({status:'duplicate',sequence:concurrent.sequence}):out({error:'Operation ID collision'},409);
+  continue;
+ }
  const result=await env.DB.batch([env.DB.prepare(deltaSql([...new Set(op.changes.map(c=>c.kind))],appendOnly?op.changes:null)+(env.INITIAL_CHUNKS_ENABLED==='true'?" AND NOT EXISTS(SELECT 1 FROM sync_initial_jobs WHERE id=1 AND status='uploading')":'')).bind(raw,JSON.stringify(versions),row.version,row.version+1,op.operationId,row.version,op.operationId),env.DB.prepare('INSERT INTO sync_operations(operation_id,device_id,payload_hash,sequence,body,at) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sync_state WHERE id=1 AND version=? AND last_op=?)').bind(op.operationId,d.id,digest,row.version+1,JSON.stringify(saved),now,row.version+1,op.operationId)]);
  if(result[0].meta.changes)return out({status:'accepted',sequence:row.version+1},201);
  const concurrent=await env.DB.prepare('SELECT payload_hash,sequence FROM sync_operations WHERE operation_id=?').bind(op.operationId).first();if(concurrent)return concurrent.payload_hash===digest?out({status:'duplicate',sequence:concurrent.sequence}):out({error:'Operation ID collision'},409);
