@@ -158,21 +158,21 @@ function printQuote(){let c=renderPreview(),url=c.toDataURL('image/png');let win
 function resetTitles(){$('brandText').value='TÙNG CNC';$('quoteTitle').value='BÁO GIÁ ĐƠN HÀNG';$('tableTitle').value='Bảng Báo Giá Chi Tiết';$('titleSize').value='32';$('showLogo').checked=true;update();renderPreview()}
 for(const id of ['brandText','quoteTitle','tableTitle','customer','bundleName','phone','date','code','discount','shipping','vat','note'])$(id).addEventListener('input',update);$('titleSize').addEventListener('change',()=>{persist();renderPreview()});$('showLogo').addEventListener('change',()=>{persist();renderPreview()});for(const id of ['showDiscount','showShipping','showVat'])$(id).addEventListener('change',()=>{update();renderPreview()});$('date').value=todayLocal();let theme='light';try{theme=localStorage.getItem('tungcnc_quote_theme')||'light'}catch(e){}setTheme(theme);document.addEventListener('input',e=>{if(e.target.matches('input.money-input'))moneyFormatInput(e.target)},true);let saved;try{saved=JSON.parse(localStorage.getItem('tungcnc_quick_draft_v2')||'null')}catch(e){}if(saved)restore(saved);else{addItem(false);renderPreview()}$('date').value=todayLocal();formatAllMoney();update();renderPreview()
 </script><script src="./sketch-quote.js"></script><script>
-(function(){
+function receiveSketchFragment(){
  const api=window.TGSketchQuote,fragment=location.hash;
  if(!api||!fragment.startsWith(api.prefix))return;
  const panel=$('sketchImportPanel'),status=$('sketchImportStatus'),list=$('sketchImportItems'),apply=$('sketchImportApply'),skip=$('sketchImportSkip');
- panel.hidden=false;
+ panel.hidden=false;apply.hidden=true;skip.hidden=true;list.hidden=true;list.replaceChildren();
  // Consume the fragment; refreshing must not import the same sketch again.
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
  let draft;
  try{draft=api.decode(fragment);}catch(e){status.textContent=e.message+' Báo giá đang mở không đổi.';return;}
- const previous=state(),dirty=!![previous.customer,previous.phone,previous.bundleName,previous.code,previous.note].some(x=>String(x||'').trim())||
+ const previous=state(),standardNote=$('note').defaultValue,dirty=!![previous.customer,previous.phone,previous.bundleName,previous.code].some(x=>String(x||'').trim())||String(previous.note||'').trim()!==standardNote.trim()||
    [previous.discount,previous.shipping,previous.vat].some(x=>Number(x)>0)||
    previous.items.length>1||previous.items.some(x=>x.name||x.price||x.core||x.finish||x.sizes.length>1||x.sizes.some(s=>s.w||s.h||s.desc||Number(s.qty)!==1));
  function open(){
   const newItems=api.draftItems(draft);
-  restore({...previous,items:newItems,bundleName:draft.b,customer:'',phone:'',code:'',date:todayLocal(),discount:'0',shipping:'0',vat:'0',note:''});
+  restore({...previous,items:newItems,bundleName:draft.b,customer:'',phone:'',code:'',date:todayLocal(),discount:'0',shipping:'0',vat:'0',note:standardNote});
   expandedId=newItems[0]?.id??null;
   drawItems();formatAllMoney();update();renderPreview();
   panel.hidden=false;apply.hidden=true;skip.hidden=true;list.hidden=true;
@@ -185,7 +185,8 @@ for(const id of ['brandText','quoteTitle','tableTitle','customer','bundleName','
  apply.hidden=false;skip.hidden=false;
  apply.onclick=()=>{if(confirm('Thay nội dung đang nhập bằng báo giá nháp từ phác thảo? Báo giá đã lưu vẫn giữ nguyên.'))open();};
  skip.onclick=()=>{panel.hidden=true;};
-})();
+}
+receiveSketchFragment();window.addEventListener('hashchange',receiveSketchFragment);
 </script><script src="./quick-entry.js"></script><script>'use strict';
 const TG_DIRECT_PROTOCOL='tunggiang-direct-quote-v1';
 function tgCanonical(v){if(Array.isArray(v))return '['+v.map(tgCanonical).join(',')+']';if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+tgCanonical(v[k])).join(',')+'}';return JSON.stringify(v);}
