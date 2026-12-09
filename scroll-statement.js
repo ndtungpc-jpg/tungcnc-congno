@@ -1,7 +1,7 @@
 'use strict';
 // A read-only visual projection of the existing official report model.
 function scrollStatementModel(d){
- const expected=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:6});
+ const expected=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:0});
  const cash=a=>expected.format(a)+' ₫';
  const orders=reportBlocks({...d,payments:[],omittedPaidPayments:[]},{quantityDigits:2,includeBundle:true});
  const full=[...d.payments,...(d.omittedPaidPayments||[])];
