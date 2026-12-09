@@ -1,4 +1,4 @@
-const CACHE='tunggiang-baogia-tg-icons-20261121-quote-inbox-production-v245';
+const CACHE='tunggiang-baogia-tg-icons-20261121-quote-inbox-production-v245-theme-toggle-20261209';
 const ASSETS=['./','./index.html','./quick-entry.js','./quick-entry.css','./manifest.webmanifest','./icons/bao-gia-nhanh-192.png','./icons/bao-gia-nhanh-512.png','./icons/bao-gia-nhanh-1024.png','./icons/bao-gia-nhanh-maskable-192.png','./icons/bao-gia-nhanh-maskable-512.png'].map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS)})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('tunggiang-baogia-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
