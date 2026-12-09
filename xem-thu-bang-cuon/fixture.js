@@ -11,7 +11,7 @@ const partner=id=>state.partners.find(x=>x.id===id);
 const balance=o=>Math.max(0,o.amount-state.payments.filter(p=>p.orderId===o.id).reduce((n,p)=>n+p.amount,0));
 const friendlyPaymentNote=p=>String(p.note||'').trim();
 function scrollFixture(which){
- const p={id:'mock-customer',type:'customer',name:'Khách hàng mẫu · '+({few:'Ít đơn',many:'Nhiều đơn',long:'Rất nhiều đơn'})[which]};
+ const p={id:'mock-customer',type:'customer',name:'Khách hàng mẫu'};
  const count={few:3,many:21,long:88}[which],orders=[],payments=[];
  const area=(name,w,h,count,price)=>{const quantity=w*h*count/1e6;return {name,type:'m2',unit:'m²',quantity,unitPrice:price,amount:Math.round(quantity*price),sizes:[{widthMm:w,heightMm:h,count}]};};
  const fixed=(name,unit,q,price)=>({name,type:unit==='bộ'?'set':'piece',unit,quantity:q,unitPrice:price,amount:q*price,sizes:[]});
