@@ -23,19 +23,20 @@ function scrollStatementModel(d){
 }
 function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
  const W=960,M=10,P=14,L=32,body=30,inner=W-2*M,columns=[M,117,560,726,W-M];
+ const paymentColumns=[M,205,columns[2],columns[3],columns[4]];
  const palette={ink:'#222222',line:'#a4a4a4',head:'#e3e3e3',stripe:'#f3f3f3',muted:'#484848',red:'#a51e20'};
  const wrap=(v,w,size=body,bold=false)=>{ctx.font=(bold?'700 ':'400 ')+size+'px Arial';const lines=[];for(const s of String(v??'').split('\n')){let line='';for(const word of s.split(/\s+/u)){if(ctx.measureText(line?line+' '+word:word).width<=w){line=line?line+' '+word:word;continue}if(line){lines.push(line);line=''}for(const ch of word){if(line&&ctx.measureText(line+ch).width>w){lines.push(line);line=''}line+=ch;}}lines.push(line);}return lines;};
  const tableW=i=>columns[i+1]-columns[i]-P*2;
  const names=wrap((model.d.pt.type==='supplier'?'Nhà cung cấp: ':'Khách hàng: ')+model.d.pt.name,inner-215,29,true);
  const headerH=148+names.length*33;
- const row=(type,day,lines,first=false)=>({type,day,lines,first,height:Math.max(1,...lines.map(ls=>ls.length),first?model.dateLines(day).length:1)*L+15});
+ const row=(type,day,lines,first=false)=>({type,day,lines,first,height:Math.max(1,...lines.map(ls=>ls.length),first&&type!=='payment'?model.dateLines(day).length:1)*L+15});
  const orders=model.orders.map(block=>block.rows.flatMap((r,i)=>{
   const display=r.compactQuote?r.content.replace(/ · (?=[\d.,]+(?:×[\d.,]+)? mm)/u,'\n'):r.content;
   const content=wrap(display,tableW(1)),qty=wrap(r.quantity,tableW(2)),amount=[model.cash(r.amount)],out=[];
   for(let at=0;at<content.length;at+=37)out.push(row('order',block.day,[[],(at?['(tiếp theo)']:[]).concat(content.slice(at,at+37)),at?[]:qty,at?[]:amount],i===0&&at===0));return out;
  }));
  if(!orders.length)orders.push([row('empty','',[[],['Không có đơn còn nợ'],[],[]])]);
- const receipts=model.receipts.map(r=>[row('payment',r.day,[[],wrap(r.method,columns[3]-columns[1]-P*2),[],[model.cash(r.amount)]],true)]);
+ const receipts=model.receipts.map(r=>[row('payment',r.day,[[],wrap(r.method,paymentColumns[3]-paymentColumns[1]-P*2),[],[model.cash(r.amount)]],true)]);
  const h=rows=>rows.reduce((n,r)=>n+r.height,0),limit=maxHeight-headerH-390,pages=[{blocks:[],used:0}];let page=pages[0];
  function push(rows){const type=rows[0].type,needed=h(rows),head=type==='payment'&&!page.blocks.some(x=>x[0].type==='payment')?49:0;
   if(page.used&&page.used+needed+head>limit){page={blocks:[],used:0};pages.push(page);}
@@ -76,14 +77,15 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
     const r=group[i],rowH=r.height;
     const firstOnPage=page.blocks[0]===group&&i===0;
     const shouldDate=r.type!=='empty'&&(p||((r.first||firstOnPage)&&(day!==r.day||!r.day||firstOnPage)));
-    const shown=shouldDate?model.dateLines(r.day):[];
+    const shown=shouldDate?(p?[r.day?date(r.day):'Chưa rõ ngày']:model.dateLines(r.day)):[];
     const cells=[shown,...r.lines.slice(1)];
     const actualH=Math.max(rowH,shown.length*L+15);
     if(stripe%2===0)rect(M,y,inner,actualH,palette.stripe);
     line(M,y,inner);
-    for(const x of (p?columns.filter((_,j)=>j!==2):columns))line(x,y,1,actualH);
-    cells.forEach((ls,j)=>ls.forEach((s,k)=>{const align=j===0||j===2?'center':j===3?'right':'left',x=j===3?columns[4]-P:j===1?columns[1]+P:(columns[j]+columns[j+1])/2;
-     const second=j===0&&k===1||j===1&&/^\d+[\d.,]*×[\d.,]+/.test(s);ctx.font='400 30px Arial';const size=j===3?Math.min(30,Math.floor(30*tableW(3)/Math.max(1,ctx.measureText(s).width))):second?26:30;text(s,x,y+(actualH-ls.length*L)/2+25+k*L,size,false,align,second?palette.muted:palette.ink);}));
+    const xs=p?paymentColumns:columns;
+    for(const x of (p?xs.filter((_,j)=>j!==2):xs))line(x,y,1,actualH);
+    cells.forEach((ls,j)=>ls.forEach((s,k)=>{const align=j===0||j===2?'center':j===3?'right':'left',x=j===3?xs[4]-P:j===1?xs[1]+P:(xs[j]+xs[j+1])/2;
+     const second=j===0&&k===1||j===1&&/^\d+[\d.,]*×[\d.,]+/.test(s);ctx.font='400 30px Arial';const fitW=j===3?tableW(3):p&&j===0?xs[1]-xs[0]-P*2:0;const size=fitW?Math.min(30,Math.floor(30*fitW/Math.max(1,ctx.measureText(s).width))):second?26:30;text(s,x,y+(actualH-ls.length*L)/2+25+k*L,size,false,align,second?palette.muted:palette.ink);}));
     if(shouldDate)day=r.day;y+=actualH;
    }
   }
