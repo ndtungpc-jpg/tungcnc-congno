@@ -22,3 +22,8 @@ Nghiệm thu nhanh: `node sync/tests/paged-ledger-incident.cjs`. Có thêm `node
 4. Chuyển Production sau khi người dùng duyệt phạm vi. Giữ sổ PC + hàng đợi, sao lưu máy chủ/đối soát và chứng minh đường lùi tương thích với các giao dịch mới. Khi xác minh đợt chờ đã được server nhận đúng một lần, điện thoại mới nhận tail; nếu sai dừng gửi tiếp, không phục hồi đè bản mới. Không tự nâng gói.
 
 Thử mô hình nhiều tháng: `node sync/experiments/a03/monthly-incident.cjs`. Ca năm thử 12 đợt, tổng 4.200 đơn, phục hồi 2 bản giống dấu vân tay. Lượt nhập lớn được chia phần ở tệp checkpoint kỹ thuật, nhưng khi phục hồi vẫn đối soát nguyên lượt và biên nhận. Mô hình A03 vẫn là bản thiết kế cục bộ; không phải tích hợp D1/Cloud Access đang chạy.
+
+### Chạy lại sau hạn mức
+
+- Chưa chạy được D1 thật: API từ chối tạo kho mới (7406, đã đủ 10 cơ sở dữ liệu) và từ chối DDL bảng thử (7500, hạn mức số dòng đọc của gói Free). Vì truy vấn mốc đơn giản trên Production vẫn trả mốc 3 nên không kết luận 7500 là nguyên nhân của HTTP 500 ban đầu. Không xóa kho để lấy chỗ, không nâng gói. Nếu kho diễn tập nguyên bản không dùng được, chỉ tạo bảng **mới** có tiền tố thử riêng trong kho diễn tập phục hồi, tuyệt đối không thay bảng đang có.
+- Client thử nghiệm giữ nguyên ID lô và hàng đợi khi mạng hoặc máy chủ lỗi tạm thời; giãn các lần gửi tự động, giữ mốc thử lại khi tải lại app, tôn trọng Retry-After, không biến 409/413 thành hết hạn tạm thời. Hiển thị “Chờ gửi lại”, chỉ báo “Đã đồng bộ” sau khi nhận được biên nhận qua luồng pull. Chạy `node sync/tests/retry-backoff.cjs`. Không đưa thay đổi này vào bản chính riêng lẻ.

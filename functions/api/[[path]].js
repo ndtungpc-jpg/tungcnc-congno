@@ -9,5 +9,8 @@ export async function onRequest({request}){
  const h=new Headers({'Origin':'https://'+HOST,'Cf-Access-Jwt-Assertion':assertion,'Cookie':'CF_Authorization='+assertion});
  for(const name of ['Content-Type','X-Device-Id','X-Time','X-Nonce','X-Signature'])if(request.headers.has(name))h.set(name,request.headers.get(name));
  const result=await fetch(API+u.pathname+u.search,{method:request.method,headers:h,body:['GET','HEAD'].includes(request.method)?undefined:request.body,redirect:'manual'});
- return new Response(result.body,{status:result.status,headers:{...headers,'Content-Type':result.headers.get('Content-Type')||'application/json'}});
+ const forwarded={...headers,'Content-Type':result.headers.get('Content-Type')||'application/json'};
+ const retryAfter=result.headers.get('Retry-After');
+ if(retryAfter&&[429,503].includes(result.status)&&(/^\d{1,6}$/.test(retryAfter)||retryAfter.length<=40&&Number.isFinite(Date.parse(retryAfter))))forwarded['Retry-After']=retryAfter;
+ return new Response(result.body,{status:result.status,headers:forwarded});
 }
