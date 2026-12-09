@@ -54,11 +54,10 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
  return {width:W,maxHeight,pages:pages.map((page,pageIndex)=>{
   const ops=[];let y=127,day=null,hadPayment=false;
   const rect=(x,y,w,h,color)=>ops.push({kind:'rect',x,y,w,h,color});
-  const text=(value,x,y,size=body,bold=false,align='left',color=palette.ink)=>ops.push({kind:'text',value:String(value),x,y,size,bold,align,color});
+  const text=(value,x,y,size=body,bold=false,align='left',color=palette.ink,italic=false)=>ops.push({kind:'text',value:String(value),x,y,size,bold,align,color,italic});
   const line=(x,y,w,h=1)=>rect(x,y,w,h,palette.line);
-  ops.push({kind:'logo',x:M,y:10,w:75,h:75});
-  text('TÙNG GIANG CNC',103,36,26,true);
-  text('BẢNG THỐNG KÊ CÔNG NỢ',103,75,34,true);
+  text('TÙNG GIANG CNC',M,36,26,true);
+  text('BẢNG THỐNG KÊ CÔNG NỢ',M,75,34,true);
   rect(M,95,inner,1,palette.ink);
   text(date(today()),W-M,134,27,false,'right');
   for(const n of names){text(n,M,y+7,29,true);y+=33;}
@@ -98,7 +97,9 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
     const fit=Math.min(regular,Math.floor(regular*325/Math.max(1,ctx.measureText(amount).width)));
     text(label,M+P,at,last?32:29,i!==1,'left',last?palette.red:palette.ink);
     text(amount,W-M-P,at,fit,true,'right',last?palette.red:palette.ink);
-   });y+=122;
+   });
+   text('Cảm ơn Quý khách đã tin tưởng và hợp tác.',M+P,y+151,22,false,'left','#626262',true);
+   y+=152;
   }
   if(pages.length>1){text('Ảnh '+(pageIndex+1)+'/'+pages.length,W-M-P,y+23,22,true,'right',palette.muted);y+=30;}
   const height=y+10;if(height>maxHeight)throw Error('Ảnh vượt giới hạn chiều cao.');
@@ -110,20 +111,18 @@ function loadScrollFont(){
  if(!scrollFontReady){scrollFontReady=new FontFace('TG Scroll Roboto','url(./report-fonts/Roboto.woff)',{weight:'400 700'}).load().then(f=>document.fonts.add(f)).catch(e=>{scrollFontReady=null;throw Error('Chưa tải được Roboto. Kiểm tra mạng hoặc chọn Mẫu hiện tại.');});}
  return scrollFontReady;
 }
-async function scrollStatementPNGs(d,{logoSrc='./icons/icon-192.png'}={}){
+async function scrollStatementPNGs(d){
  const model=scrollStatementModel(d);
  await loadScrollFont();
  const ctx=document.createElement('canvas').getContext('2d');if(!ctx)throw Error('Thiết bị không hỗ trợ xuất ảnh.');
  const layout=scrollStatementPlan(model,ctx);
- const logo=new Image();logo.src=logoSrc;await logo.decode();
  const files=[];
  for(const page of layout.pages){
   const cv=document.createElement('canvas');cv.width=layout.width;cv.height=page.height;const c=cv.getContext('2d');
   c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
   for(const op of page.ops){
-   if(op.kind==='logo'){c.drawImage(logo,op.x,op.y,op.w,op.h);continue;}
    c.fillStyle=op.color;
-   if(op.kind==='rect')c.fillRect(op.x,op.y,op.w,op.h);else{c.font=(op.bold?'700 ':'400 ')+op.size+'px "TG Scroll Roboto"';c.textAlign=op.align;c.fillText(op.value,op.x,op.y);}
+   if(op.kind==='rect')c.fillRect(op.x,op.y,op.w,op.h);else{c.font=(op.italic?'italic ':'')+(op.bold?'700 ':'400 ')+op.size+'px "TG Scroll Roboto"';c.textAlign=op.align;c.fillText(op.value,op.x,op.y);}
   }
   files.push(await new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('Không tạo được ảnh PNG.')),'image/png')));
   cv.width=cv.height=1;
