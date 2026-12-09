@@ -176,12 +176,12 @@ function receiveSketchFragment(){
   expandedId=newItems[0]?.id??null;
   drawItems();formatAllMoney();update();renderPreview();
   panel.hidden=false;apply.hidden=true;skip.hidden=true;list.hidden=true;
-  status.textContent='Đã tạo báo giá nháp từ '+newItems.length+' hạng mục. Chọn vật liệu và nhập đơn giá; chưa lưu báo giá hay gửi sang Công Nợ.';
+  status.textContent='Đã tạo báo giá nháp từ '+newItems.length+' hạng mục. Kiểm tra vật liệu và đơn giá; chưa lưu báo giá hay gửi sang Công Nợ.';
  }
  if(!dirty){open();return;}
  status.textContent='Đang có báo giá chưa lưu. Hãy lưu bản đang nhập nếu cần giữ, rồi mới mở bản nháp từ phác thảo. Các báo giá đã lưu không bị thay đổi.';
  list.hidden=false;
- for(const x of draft.i){const li=document.createElement('li');li.textContent=x.n+' · '+x.w+(x.h?' × '+x.h:'')+' mm · SL '+x.q;list.append(li);}
+ for(const x of draft.i){const li=document.createElement('li');li.textContent=x.n+' · '+(x.s||[x]).map(z=>(z.desc||z.w+(z.h?' × '+z.h:'')+' mm')+' · SL '+z.q).join('; ');list.append(li);}
  apply.hidden=false;skip.hidden=false;
  apply.onclick=()=>{if(confirm('Thay nội dung đang nhập bằng báo giá nháp từ phác thảo? Báo giá đã lưu vẫn giữ nguyên.'))open();};
  skip.onclick=()=>{panel.hidden=true;};
