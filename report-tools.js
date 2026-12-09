@@ -47,7 +47,7 @@ function reportDay(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.
 function reportDisplayQuantity(x,item=false){const unit=String((typeof MonthImport!=='undefined'?MonthImport.itemUnit(x):x.unit)||'').trim().replace(/^m2$/i,'m²').replace(/^(m dài|mét dài)$/i,'md');if(!unit)return '–';const suffix=unit.toLocaleLowerCase('vi')==='cái'?'':' '+unit;const measured=['m²','md'].includes(unit),raw=item?x.quantity:measured?x.basisQuantity:(x.quantity??x.basisQuantity),empty=raw==null||typeof raw==='string'&&!raw.trim();if(empty)return '1'+suffix;if(typeof raw==='boolean'||!Number.isFinite(Number(raw)))return '–';return new Intl.NumberFormat('vi-VN',{maximumFractionDigits:3}).format(Number(raw))+suffix;}
 function reportDisplayPrice(x){return x.unitPrice==null||String(x.unitPrice).trim()===''||!Number.isFinite(Number(x.unitPrice))?'–':money(x.unitPrice);}
 function reportNegative(amount){return '−'+money(Math.abs(amount));}
-function reportSummary(d){return [[d.openOnly?'Tổng giá trị các đơn còn nợ':'Tổng giá trị đơn hàng',money(d.gross)],[d.openOnly?'Đã thu cho các đơn trên':'Tổng đã thanh toán',d.openOnly&&!d.received?money(0):reportNegative(d.received)],['CÒN PHẢI THANH TOÁN',money(d.remaining)]];}
+function reportSummary(d){return [[d.openOnly?'Tổng tiền các đơn còn nợ':'Tổng giá trị đơn hàng',money(d.gross)],[d.openOnly?'Tổng tiền đã thanh toán':'Tổng đã thanh toán',d.openOnly&&!d.received?money(0):reportNegative(d.received)],['CÒN PHẢI THANH TOÁN',money(d.remaining)]];}
 function reportItemContent(o,x,index=0){
  const name=x.name||o.title;
  if(o.monthExcelVersion===1||x.excelSource)return x.excelSource?.title||name;
