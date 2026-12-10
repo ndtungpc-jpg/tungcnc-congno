@@ -40,6 +40,7 @@ function migrate(db,legacy,proof){
    if(r.kind==='orders'&&r.body){const o=JSON.parse(r.body);
     if(o.quoteTransferId)quote.run('x',o.quoteTransferId,r.id);
     if(o.quoteDirectFingerprint)quote.run('x',o.quoteDirectFingerprint,r.id);
+    if(o.code)quote.run('o',o.code,r.id);
     if(o.quoteSourceCode)quote.run('c',o.quoteSourceCode.normalize('NFC').trim().toLocaleLowerCase('vi'),r.id);
    }
   }

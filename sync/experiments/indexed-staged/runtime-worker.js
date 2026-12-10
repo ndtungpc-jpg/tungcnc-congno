@@ -7,10 +7,33 @@ const kinds=new Set(['partners','orders','payments','audit','trash','excelImport
 function header(p,d){
  return p&&p.deviceId===d.id&&uuid(p.operationId)&&p.schemaVersion===1&&typeof p.occurredAt==='string'&&p.occurredAt.length<=30&&Number.isFinite(Date.parse(p.occurredAt));
 }
+function validateShape(c){
+ const r=c.payload;
+ if(r===null)return;
+ const S=globalThis.TGSafety,C=globalThis.TGSyncCore;
+ // Existing validators, but only changed rows. Indexed SQL below checks actual ownership, holds, amounts, and groups.
+ const base={partners:[],orders:[],payments:[],audit:[],trash:[],recovery:[]};
+ if(['partners','orders','payments','audit','trash'].includes(c.kind)){
+  if(c.kind==='orders')base.partners=[{id:r.partnerId,type:'customer',name:'ref'}];
+  if(c.kind==='payments'){base.partners=[{id:'__validation',type:'customer',name:'ref'}];base.orders=[{id:r.orderId,partnerId:'__validation',amount:0}];}
+  base[c.kind].push(r);S.validate(base);
+  if(c.kind==='orders')C.validateDetails({orders:[r]});
+ }
+ if(c.kind==='reminderTemplates')C.validate({...base,reminderTemplates:[r]});
+ if(c.kind==='reminderEvents'){
+  const rows=[r];
+  if(r.kind==='sent'){
+   if(typeof r.exportId!=='string'||!r.exportId||r.exportId===r.id)throw Error('Lịch sử nhắc nợ thiếu mã lần xuất');
+   rows.push({id:r.exportId,partnerId:r.partnerId,kind:'export',type:'copy',at:r.at});
+  }
+  globalThis.TGReminderHistory.validate(rows);
+ }
+}
 function projection(changes){
  if(!Array.isArray(changes)||changes.length<1||changes.length>100)throw Error('Số bản ghi trong phần không hợp lệ');
  return changes.map(c=>{
   if(!kinds.has(c.kind)||typeof c.id!=='string'||!c.id||c.id.length>250||!Number.isSafeInteger(c.baseVersion)||c.baseVersion<0||c.baseVersion>=Number.MAX_SAFE_INTEGER||Object.keys(c).sort().join('|')!=='baseVersion|id|kind|payload'||(c.payload!==null&&(!c.payload||typeof c.payload!=='object'||Array.isArray(c.payload)||key(c.payload)!==c.id)))throw Error('Bản ghi không hợp lệ');
+  validateShape(c);
   const src=c.kind==='orders'?c.payload?.quoteSourceCode:null;
   if(src!=null&&typeof src!=='string')throw Error('Mã báo giá không hợp lệ');
   return {kind:c.kind,id:c.id,base:c.baseVersion,payload:c.payload,...(src?{normalizedQuoteCode:src.normalize('NFC').trim().toLocaleLowerCase('vi')}:{})};
@@ -59,7 +82,7 @@ async function routeIndexed({db,device:d,url,method,raw,out,hash}){
   }catch(e){
    const reason=String(e);
    // Never report D1 availability/quotas as a version or business conflict.
-   if(/incomplete batch|manifest mismatch|stale record|invalid row|orphan|payment |quote code|UNIQUE constraint/i.test(reason))return out({error:'Lô chưa được ghi; cần đối chiếu dữ liệu'},409);
+   if(/incomplete batch|manifest mismatch|stale record|invalid row|invalid reminder export link|orphan|payment |quote code|UNIQUE constraint/i.test(reason))return out({error:'Lô chưa được ghi; cần đối chiếu dữ liệu'},409);
    throw e;
   }
  }

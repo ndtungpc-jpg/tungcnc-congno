@@ -14,6 +14,8 @@ CREATE INDEX ex261209_ix2_payments_order ON ex261209_ix2_record((body->>'$.order
 CREATE INDEX ex261209_ix2_payments_group ON ex261209_ix2_record((body->>'$.paymentGroupId')) WHERE kind='payments' AND body IS NOT NULL;
 
 -- quote_code is a projection calculated by the authenticated Worker, not input to trust.
+CREATE INDEX ex261209_ix2_sent_export ON ex261209_ix2_record((body->>'$.exportId'))
+ WHERE kind='reminderEvents' AND body IS NOT NULL AND body->>'$.kind'='sent';
 CREATE TABLE ex261209_ix2_quote_key(
  domain TEXT NOT NULL, key TEXT NOT NULL, owner TEXT NOT NULL,PRIMARY KEY(domain,key)
 );
@@ -90,7 +92,18 @@ CREATE TRIGGER ex261209_ix2_commit AFTER INSERT ON ex261209_ix2_receipt BEGIN
  UNION ALL
  SELECT 'x',body->>'$.quoteDirectFingerprint',id FROM ex261209_ix2_change WHERE op=NEW.op AND kind='orders' AND COALESCE(body->>'$.quoteDirectFingerprint','')<>''
  UNION ALL
- SELECT 'c',quote_code,id FROM ex261209_ix2_change WHERE op=NEW.op AND kind='orders' AND quote_code IS NOT NULL;
+ SELECT 'c',quote_code,id FROM ex261209_ix2_change WHERE op=NEW.op AND kind='orders' AND quote_code IS NOT NULL
+ UNION ALL
+ SELECT 'o',body->>'$.code',id FROM ex261209_ix2_change WHERE op=NEW.op AND kind='orders' AND COALESCE(body->>'$.code','')<>'';
+ SELECT CASE WHEN EXISTS(
+  SELECT 1 FROM ex261209_ix2_change c
+  LEFT JOIN ex261209_ix2_record e ON e.kind='reminderEvents' AND e.id=c.body->>'$.exportId' AND e.body->>'$.kind'='export' AND e.body->>'$.partnerId'=c.body->>'$.partnerId'
+  WHERE c.op=NEW.op AND c.kind='reminderEvents' AND c.body->>'$.kind'='sent' AND e.id IS NULL
+ ) OR EXISTS(
+  SELECT 1 FROM ex261209_ix2_change c JOIN ex261209_ix2_record s ON s.kind='reminderEvents' AND s.body IS NOT NULL AND s.body->>'$.kind'='sent' AND s.body->>'$.exportId'=c.id
+  WHERE c.op=NEW.op AND c.kind='reminderEvents' AND (c.body->>'$.kind' IS NOT 'export' OR c.body->>'$.partnerId' IS NOT (s.body->>'$.partnerId'))
+ ) THEN RAISE(ABORT,'invalid reminder export link') END;
+
  DELETE FROM ex261209_ix2_touch WHERE op=NEW.op;
  UPDATE ex261209_ix2_head SET seq=NEW.seq WHERE key=1;
 END;

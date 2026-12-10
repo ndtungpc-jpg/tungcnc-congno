@@ -81,5 +81,19 @@ function queries(s){
  assert(C.same(cloud.data.payments,s.main.payments));
  assert(C.same(cloud.versions,s.meta.versions));
  assert(C.same(C.summary(cloud.data),C.summary(s.main)));
+ const make=(kind,id,payload)=>({kind,id,baseVersion:0,payload:{id,...payload}});
+ const reject=async (change,code)=>{
+  const op=pc.engine.op([change],p.meta);
+  await assert.rejects(pc.engine.stagedPush(p.meta,op),e=>e.status===code);
+  assert.equal((await db.prepare('SELECT count(*) n FROM ex261209_ix2_receipt').first()).n,1);
+ };
+ await reject(make('orders','invalid-nested',{partnerId:'p',amount:25000.25,quoteItems:[{widthMm:-1}]}),400);
+ await reject(make('orders','duplicate-code',{partnerId:'p',amount:30000,code:'order-0'}),409);
+ await reject(make('reminderEvents','sent-without-export',{partnerId:'p',kind:'sent',exportId:'absent',at:'2026-12-09T00:00:00Z'}),409);
+ const nr=[make('reminderEvents','sent1',{partnerId:'p',kind:'sent',exportId:'actual-export',at:'2026-12-09T00:00:00Z'}),
+  make('reminderEvents','actual-export',{partnerId:'p',kind:'export',type:'copy',at:'2026-12-09T00:00:00Z'})];
+ const na=await pc.engine.stagedPush(p.meta,pc.engine.op(nr,p.meta));assert.equal(na.seq,5);
+ await phone.engine.tick();assert.equal((await phone.store.read()).main.reminderEvents.length,2);
+ assert(C.same(C.summary((await phone.store.read()).main),C.summary(s.main)));
  console.log(JSON.stringify({pass:true,bytes,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());

@@ -8,3 +8,8 @@ Chỉ chạy với hai cờ thử độc lập: Engine `indexedRehearsal:true`, 
 
 ## Còn chặn phát hành
 Không tự kích hoạt dựa trên kết quả này. Cần tích hợp đầy đủ luồng Access xác minh chủ sở hữu ở cùng-origin, kiểm mọi nghiệp vụ tương đương safety/core (nhất là restore, nhắc nợ, lịch sử trả góp, hủy), lô có một bản ghi vượt kích thước, làm rõ tình huống nhiều máy cùng ghi, và chính sách dọn các phần đã bỏ dở. Cần trình chuyển hồi phục sổ cũ + biên nhận cũ với kiểm hash, phép đếm và hai bản đọc lại; chưa thể đọc mốc thấp hơn 3 ở rehearsal. Kiểm mốc/lookup snapshot phụ trợ trong giao diện, CPU theo đường thật, tương thích service worker cũ và lưu dự phòng độc lập. Không đụng dữ liệu thật cho đến khi có phê duyệt và đường lùi đã thử.
+
+## Diễn tập Cloud 10/12 — chưa phát hành
+- Mã đường chính ở bản trước các kiểm tra bổ sung bên dưới được mở ở endpoint có khóa riêng, dùng bảng thử D1 mới. Hai engine có chữ ký ECDSA và IndexedDB giả lập chạy lô 892.040 byte/31 phần. Mất ACK vẫn giữ đúng mã lô; sai hash phía nhận không ghi dở; thử lại nhận đúng 335 đơn, 1 khoản thu lẻ. Snapshot theo trang giữ tombstone. Chỉ một biên nhận. Endpoint đã được tắt. Mốc/biên nhận sổ thật vẫn 3.
+- Workers telemetry lấy mẫu 122 lượt qua 3 phút: P99 từng phút 6,56/7,82/6,07 ms; chưa gồm Access và chưa đo lại sau kiểm tra bổ sung. Không suy từ đó rằng Production đủ điều kiện.
+- Kiểm tra mới qua trên workerd/D1 cục bộ: từ chối kích thước hạng mục âm, mã đơn trùng và lần gửi nhắc nợ không có lần xuất gốc; nhận nguyên tử hai sự kiện nhắc khi đủ. Dry run từ bản sao giả khớp cả hai lần đọc, mốc và lịch sử giữ nguyên, bác được archive bị thay. Hai bộ hồi quy đường cũ sync.cjs và data-safety-sync.cjs qua.
