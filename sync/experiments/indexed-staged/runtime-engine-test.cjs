@@ -3,7 +3,7 @@ const {Miniflare}=require('miniflare'),{indexedDB}=require('fake-indexeddb'),ass
 const root=path.resolve(__dirname,'../../..'),origin='https://tungcnc-congno.pages.dev',api='https://indexed-rehearsal.invalid';
 global.TGSafety=require(root+'/sync/safety.js');global.TGReminderHistory=require(root+'/reminder-history.js');const C=global.TGSyncCore=require(root+'/sync/core.js');
 global.TGSyncReview=require(root+'/sync/reconcile.js');const Engine=require(root+'/sync/engine.js');
-const mf=new Miniflare({modules:true,modulesRoot:root,scriptPath:root+'/sync/worker.js',compatibilityDate:'2025-07-18',d1Databases:{DB:'only-e2e-synthetic'},bindings:{PUBLIC_INITIAL_BOOTSTRAP:'disabled',TG_INDEXED_REHEARSAL:'true'}});
+const mf=new Miniflare({modules:true,modulesRoot:root,modulesRules:[{type:'ESModule',include:['sync/worker.js'],fallthrough:true}],scriptPath:__dirname+'/runtime-entry.mjs',compatibilityDate:'2025-07-18',d1Databases:{DB:'only-e2e-synthetic'},bindings:{PUBLIC_INITIAL_BOOTSTRAP:'disabled',TG_INDEXED_REHEARSAL:'true'}});
 const read=(db,k)=>new Promise((resolve,reject)=>{const req=db.transaction('s').objectStore('s').get(k);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
 const put=(db,k,v)=>new Promise((resolve,reject)=>{const t=db.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);});
 const open=n=>new Promise((resolve,reject)=>{const q=indexedDB.open(n,1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
