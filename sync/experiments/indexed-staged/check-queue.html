@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oEclE7Pug9MhOEO1uFQqo2+1Q+EoWrzxg+TyGQ3R6us='; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra hàng đợi đồng bộ</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;background:#f4f5f4;color:#18211c;margin:0;padding:20px}
+main{max-width:640px;margin:auto;background:white;border:1px solid #dedfdb;border-radius:14px;padding:24px}
+h1{font-size:1.5rem;margin-top:0}p{margin:.6rem 0 1rem}label{display:block;font-weight:600}input,button{margin:.7rem 0;max-width:100%;font:inherit}textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:8rem;padding:12px;font:inherit}button{padding:7px 14px}.quiet{color:#48564d;font-size:.94rem}
+</style></head><body>
+<main><h1>Kiểm tra lô công nợ đang chờ</h1>
+<p>Trang chỉ đọc tệp ngay trong trình duyệt. Không tải tệp lên mạng, không kết nối Công Nợ và không thay đổi dữ liệu.</p>
+<label for="file">Chọn tệp JSON từ nút “Xuất bản sao an toàn” trong cửa sổ Đồng bộ dữ liệu trên PC.</label>
+<input id="file" type="file" accept=".json,application/json">
+<p id="status" role="status" class="quiet">Chưa chọn tệp.</p>
+<label for="out">Kết quả để gửi lại Migi</label>
+<textarea id="out" readonly placeholder="Chỉ hiện số lô, số mục và kích thước."></textarea>
+<button id="copy" type="button" disabled>Sao chép kết quả</button>
+</main>
+<script>
+'use strict';
+const enc=new TextEncoder(), file=document.getElementById('file'), out=document.getElementById('out'), status=document.getElementById('status'), copy=document.getElementById('copy');
+function check(data){
+ if(data?.app!=='TungGiang-CongNo'||!Array.isArray(data?.syncReview?.outbox))throw Error('Tệp này không có hàng đợi đồng bộ. Chọn đúng bản sao JSON xuất từ cửa sổ Đồng bộ dữ liệu.');
+ const pending=data.syncReview.outbox;
+ const cursor=Number.isSafeInteger(data.syncReview.cursor)&&data.syncReview.cursor>=0?data.syncReview.cursor:'không có';
+ if(!pending.length)return 'Mốc máy: '+cursor+'\nSố lô chờ: 0';
+ let maxChanges=0,maxBatch=0,maxRecord=0,ready=true;
+ for(const op of pending){
+  if(!Array.isArray(op?.changes))throw Error('Tệp không có định dạng lô cần kiểm tra.');
+  const fields={schemaVersion:op.schemaVersion,deviceId:op.deviceId,operationId:op.operationId,occurredAt:op.occurredAt,n:127};
+  const size=enc.encode(JSON.stringify(op)).length;
+  maxChanges=Math.max(maxChanges,op.changes.length);maxBatch=Math.max(maxBatch,size);
+  const latest=op.changes.reduce((n,c)=>Math.max(n,enc.encode(JSON.stringify({...fields,changes:[c]})).length),0);
+  maxRecord=Math.max(maxRecord,latest);
+  ready&&=op.changes.length>0&&op.changes.length<=2000&&latest<=30000;
+ }
+ return [
+  'Mốc máy: '+cursor,'Số lô chờ: '+pending.length,'Số mục trong lô lớn nhất: '+maxChanges,
+  'Lô lớn nhất: '+maxBatch+' byte','Mục lớn nhất khi đóng gói: '+maxRecord+' byte',
+  'Kiểm tra giới hạn kích thước: '+(ready?'ĐẠT':'CẦN XỬ LÝ')
+ ].join('\n');
+}
+let selection=0;
+file.addEventListener('change',async()=>{
+ const my=++selection,f=file.files?.[0];out.value='';copy.disabled=true;
+ if(!f){status.textContent='Chưa chọn tệp.';return;}
+ if(f.size>50*1024*1024){status.textContent='Tệp lớn hơn giới hạn đọc 50 MiB của trang kiểm tra.';return;}
+ status.textContent='Đang kiểm tra trên máy…';
+ try{const result=check(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));if(my!==selection)return;
+ out.value=result;status.textContent='Đã kiểm tra. Chỉ cần gửi đoạn kết quả, không gửi tệp sao lưu.';copy.disabled=false;}
+ catch(e){if(my===selection)status.textContent=e instanceof SyntaxError?'Tệp JSON không hợp lệ. Dữ liệu chưa bị thay đổi.':e.message;}
+});
+copy.addEventListener('click',async()=>{if(!out.value)return;try{await navigator.clipboard.writeText(out.value);status.textContent='Đã sao chép kết quả.';}catch{out.focus();out.select();status.textContent='Đã chọn kết quả. Bấm Ctrl+C để sao chép.';}});
+</script></body></html>
