@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {route} from './preview-proxy.mjs';
+const host='https://test-monthly-excel-sync-rehe.tungcnc-congno.pages.dev',prod='https://tungcnc-congno.pages.dev',target='https://tungcnc-sync-ex261209-rehearsal.fixture.workers.dev';
+const env={INDEXED_PREVIEW_ENABLED:'true',INDEXED_PREVIEW_ORIGIN:target};
+const suffix='/api/sync/staged/part?test=%C6%B0';
+const raw='{"independent":"vân gỗ 🪵"}';const headers={'Cf-Access-Jwt-Assertion':'fixture','X-Signature':'sig','X-Device-Id':'dev','X-Time':'100','X-Nonce':'nonce','Content-Type':'application/json','Origin':'https://wrong.invalid'};
+let calls=0;
+const fetcher=async(url,o)=>{calls++;assert.equal(url,target+suffix);assert.equal(o.headers.get('Origin'),host);assert.equal(o.headers.get('X-Signature'),'sig');assert.equal(o.headers.get('Cf-Access-Jwt-Assertion'),'fixture');assert.equal(o.headers.get('X-Nonce'),'nonce');assert.equal(o.redirect,'manual');assert.equal(await new Response(o.body).text(),raw);return Response.json({retry:true},{status:503,headers:{'Retry-After':'120'}});};
+const post=(b,headers)=>new Request(b+suffix,{method:'POST',headers,body:raw});
+assert.equal((await route({request:post(prod,headers),env,fetcher})).status,404);
+assert.equal((await route({request:post(host,headers),env:{...env,INDEXED_PREVIEW_ENABLED:'false'},fetcher})).status,404);
+assert.equal((await route({request:post(host,headers),env:{...env,INDEXED_PREVIEW_ORIGIN:'https://tungcnc-sync-v23-prod.fixture.workers.dev'},fetcher})).status,503);
+assert.equal((await route({request:post(host,{}),env,fetcher})).status,401);assert.equal(calls,0);
+const r=await route({request:post(host,headers),env,fetcher});assert.equal(r.status,503);assert.equal(r.headers.get('Retry-After'),'120');assert.equal(calls,1);
+console.log('PASS isolated preview exact-host access forwarding, signature and raw bytes intact, production denied');

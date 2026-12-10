@@ -31,7 +31,16 @@ class SyncEngine{
  if(!this.canApply()){this.deferred=true;return false;}next=C.apply(r.main,op.changes);next.revision=(r.main.revision||0)+1;try{C.validate(next)}catch(e){m.conflict={reason:e.message,remote:op,local:m.outbox,summary:C.summary(r.main)};m.serial++;await this.store.write(r.main,r.meta.serial,null,m);return false;}m.backups.push({at:new Date().toISOString(),reason:'before-pull-'+op.sequence,data:clone(r.main)});
  }
  for(const c of op.changes)m.versions[C.key(c.kind,c.id)]=c.version;m.cursor=op.sequence;m.outbox=m.outbox.filter(x=>x.operationId!==op.operationId);m.error=null;m.serial++;await this.store.write(r.main,r.meta.serial,next,m);if(next)await this.onApply(next);return true;}
+ stagedPreflight(op){
+  const changes=Array.isArray(op?.changes)?op.changes:[],id=op?.operationId;
+  const envelope={schemaVersion:op?.schemaVersion,deviceId:op?.deviceId,operationId:id,occurredAt:op?.occurredAt,n:127,changes:[]};
+  const bytes=enc.encode(JSON.stringify({...envelope,changes})).byteLength;
+  const largest=changes.reduce((max,c)=>Math.max(max,enc.encode(JSON.stringify({...envelope,changes:[c]})).byteLength),0);
+  return {operationId:id,changes:changes.length,bytes,largest,wirePartBytes:30000,ready:changes.length>0&&changes.length<=2000&&largest<=30000};
+ }
  async stagedPush(meta,op){
+  const check=this.stagedPreflight(op);
+  if(!check.ready)throw Object.assign(Error('Lô có bản ghi hoặc số mục vượt giới hạn gửi; đã giữ dữ liệu và hàng đợi, không cần nhập lại Excel'),{status:413,data:{reason:'staged-preflight',...check}});
   const {schemaVersion,deviceId,operationId,occurredAt}=op, common={schemaVersion,deviceId,operationId,occurredAt};
   const parts=[],bytes=c=>enc.encode(JSON.stringify(c)).byteLength;
   const make=(changes,n)=>({...common,n,changes});

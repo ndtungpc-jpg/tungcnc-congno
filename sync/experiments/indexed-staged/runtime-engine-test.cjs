@@ -87,6 +87,11 @@ function queries(s){
   await assert.rejects(pc.engine.stagedPush(p.meta,op),e=>e.status===code);
   assert.equal((await db.prepare('SELECT count(*) n FROM ex261209_ix2_receipt').first()).n,1);
  };
+ const countBefore=endpoints.length;
+ const oversized=pc.engine.op([make('orders','wide',{partnerId:'p',amount:25000.25,note:'Nốt gỗ 🪵 '.repeat(4000)})],p.meta);
+ const size=pc.engine.stagedPreflight(oversized);assert(!size.ready&&size.largest>size.wirePartBytes);
+ await assert.rejects(pc.engine.stagedPush(p.meta,oversized),e=>e.status===413&&e.data.reason==='staged-preflight');
+ assert.equal(endpoints.length,countBefore);
  await reject(make('orders','invalid-nested',{partnerId:'p',amount:25000.25,quoteItems:[{widthMm:-1}]}),400);
  await reject(make('orders','duplicate-code',{partnerId:'p',amount:30000,code:'order-0'}),409);
  await reject(make('reminderEvents','sent-without-export',{partnerId:'p',kind:'sent',exportId:'absent',at:'2026-12-09T00:00:00Z'}),409);
@@ -95,5 +100,13 @@ function queries(s){
  const na=await pc.engine.stagedPush(p.meta,pc.engine.op(nr,p.meta));assert.equal(na.seq,5);
  await phone.engine.tick();assert.equal((await phone.store.read()).main.reminderEvents.length,2);
  assert(C.same(C.summary((await phone.store.read()).main),C.summary(s.main)));
+ const newcomer=await device('newcomer'),fresh=await newcomer.store.read(),empty=TGSafety.normalize({partners:[],orders:[],payments:[]});
+ await newcomer.store.write(fresh.main,fresh.meta.serial,empty,{...fresh.meta,serial:fresh.meta.serial+1,cursor:0,versions:{}});
+ await newcomer.engine.tick();const blocked=await newcomer.store.read();
+ assert.equal(blocked.meta.cursor,0);assert(C.same(blocked.main,empty));assert.equal(blocked.meta.conflict.server.status,'snapshot-required');
+ const staged=await newcomer.engine.preview();assert.equal(staged.snapshot.sequence,5);
+ assert.equal(staged.snapshot.data.orders.length,335);
+ assert(C.same((await newcomer.store.read()).main,empty)); // preview never applies real-world data.
+
  console.log(JSON.stringify({pass:true,bytes,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());

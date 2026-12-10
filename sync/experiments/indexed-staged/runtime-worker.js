@@ -105,7 +105,8 @@ async function routeIndexed({db,device:d,url,method,raw,out,hash}){
  if(url.pathname==='/api/sync/staged/pull'&&method==='GET'){
   const after=Number(url.searchParams.get('after'));
   const at=await head();
-  if(!Number.isSafeInteger(after)||after<3||after>at)return out({error:'Mốc máy không khớp kho thử'},409);
+  if(!Number.isSafeInteger(after)||after<0||after>at)return out({error:'Mốc máy không khớp kho thử'},409);
+  if(after<3)return out({status:'snapshot-required',sequence:at,error:'Thiết bị cần đối chiếu với bản sao sổ trước khi nhận; không ghi đè tự động'},409);
   const rows=(await run(`SELECT r.op,r.seq,r.manifest AS hashes,r.expected_rows AS rows,j.device AS deviceId,j.occurred AS occurredAt FROM ${P}receipt r JOIN ${P}job j ON r.op=j.op WHERE r.seq>? ORDER BY r.seq LIMIT 10`,after).all()).results;
   return out({operations:rows.map(r=>({operationId:r.op,sequence:r.seq,hashes:JSON.parse(r.hashes),rows:r.rows,deviceId:r.deviceId,occurredAt:r.occurredAt})),hasMore:rows.length===10});
  }
