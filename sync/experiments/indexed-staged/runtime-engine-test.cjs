@@ -53,7 +53,7 @@ function queries(s){
  const pc=await device('pc'),phone=await device('phone');
  const candidate=structuredClone(before);candidate.revision=8;
  for(let i=0;i<335;i++){
-  const id='order-'+i, o={id,partnerId:'p',title:'Vách thờ giả '+id,code:id,amount:170000.25+i,created:'2026-12-09',details:'Gỗ MDF – hoa văn vách 🪵 '.repeat(32)};
+  const id='order-'+i, o={id,partnerId:'p',title:'Vách thờ giả '+id,code:id,amount:170000.25+i,created:'2026-12-09',details:'Gỗ MDF – hoa văn vách 🪵 '.repeat(measuredShape?(i===0?150:48):32)};
   candidate.orders.push(o);candidate.audit.push({id:'audit-'+id,action:'create',kind:'orders',recordId:id,before:null,after:o,at:'2026-12-09T00:00:00Z'});
  }
  candidate.payments.push({id:'partial-m001',orderId:'order-0',partnerId:'p',amount:32000.125,date:'2026-12-09',method:'Chuyển khoản'});
@@ -105,7 +105,7 @@ function queries(s){
  await newcomer.engine.tick();const blocked=await newcomer.store.read();
  assert.equal(blocked.meta.cursor,0);assert(C.same(blocked.main,empty));assert.equal(blocked.meta.conflict.server.status,'snapshot-required');
  const staged=await newcomer.engine.preview();assert.equal(staged.snapshot.sequence,5);
- assert.equal(staged.snapshot.data.orders.length,335);
+ assert.equal(staged.snapshot.data.orders.length,orderCount);
  assert(C.same((await newcomer.store.read()).main,empty)); // preview never applies real-world data.
  const pm=(await pc.store.read()).meta, sm=(await phone.store.read()).meta;
  const base=s.main.orders.find(x=>x.id==='order-0');
@@ -133,5 +133,5 @@ function queries(s){
 
 
 
- console.log(JSON.stringify({pass:true,bytes,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true,concurrentConflictSafe:true,independentCommitsMonotonic:true,nearLimitRecordPreserved:true}));
+ console.log(JSON.stringify({pass:true,bytes,changes:preflight.changes,largest:preflight.largest,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true,concurrentConflictSafe:true,independentCommitsMonotonic:true,nearLimitRecordPreserved:true}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());
