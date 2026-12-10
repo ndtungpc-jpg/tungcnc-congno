@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s9ylT75sxM+dzZy6VAjYM2bqQ5+b/X5EwHUReh79/G0='; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Kiểm tra lô chờ trên PC</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24px;background:#f4f5f4;color:#183024}main{max-width:640px;margin:auto;background:white;border-radius:12px;padding:20px}h1{font-size:1.45em}textarea{font:inherit;width:100%;box-sizing:border-box;min-height:11em}button{font:inherit;margin:.5em 0;padding:.35em .7em}</style>
+</head>
+<body><main><h1>Kiểm tra lô công nợ đang chờ trên PC</h1><p>Dùng cùng hồ sơ Edge đang mở Công Nợ. Trang chỉ đọc hàng đợi trên máy, không sửa, không đồng bộ, không tải dữ liệu lên mạng.</p>
+<button type="button" id="run">Kiểm tra lô chờ</button><p id="status" role="status"></p><label for="result">Kết quả để gửi Migi</label><textarea id="result" readonly></textarea><button type="button" id="copy" disabled>Sao chép kết quả</button></main><script>
+'use strict';
+const out=document.getElementById('result'), status=document.getElementById('status'), copy=document.getElementById('copy');
+const size=new TextEncoder();
+const bytes=v=>size.encode(JSON.stringify(v)).byteLength;
+function measure(meta) {
+ if(!Array.isArray(meta?.outbox))throw Error('Không thấy hàng đợi đồng bộ trong hồ sơ Edge này.');
+ let nr=0,big=0,one=0,ok=true;
+ for(const op of meta.outbox) {
+  if(!op||!Array.isArray(op.changes))throw Error('Không đọc được định dạng lô; dữ liệu vẫn nguyên.');
+  const base={schemaVersion:op.schemaVersion,deviceId:op.deviceId,operationId:op.operationId,occurredAt:op.occurredAt,n:127};
+  nr=Math.max(nr,op.changes.length); big=Math.max(big,bytes(op));
+  for(const c of op.changes)one=Math.max(one,bytes({...base,changes:[c]}));
+  ok=ok&&op.changes.length>0&&op.changes.length<=2000;
+ }
+ const cursor=Number.isSafeInteger(meta.cursor)&&meta.cursor>=0?meta.cursor:'không có';
+ const lines=['Mốc máy: '+cursor,'Số lô chờ: '+meta.outbox.length];
+ if(meta.outbox.length) lines.push('Số mục trong lô lớn nhất: '+nr,'Lô lớn nhất: '+big+' byte','Mục lớn nhất khi đóng gói: '+one+' byte','Kiểm tra giới hạn kích thước: '+(ok&&one<=30000?'ĐẠT':'CẦN XỬ LÝ'));
+ return lines.join('\n');
+}
+function readQueue() {
+ return new Promise((resolve,reject)=>{
+  let req;try{req=indexedDB.open('tunggiang-congno-v2')}catch{reject(Error('Không mở được kho dữ liệu của hồ sơ Edge này.'));return;}
+  req.onupgradeneeded=()=>{req.transaction.abort();reject(Error('Hồ sơ Edge này không có sổ Công Nợ. Hãy mở bằng hồ sơ đang dùng trên PC.'));};
+  req.onerror=()=>reject(Error('Không đọc được sổ trên máy. Chưa thay đổi dữ liệu.'));
+  req.onblocked=()=>reject(Error('Hồ sơ Edge đang khóa kho dữ liệu. Chưa thay đổi dữ liệu.'));
+  req.onsuccess=()=>{
+   const db=req.result;
+   try{
+    const tx=db.transaction('state','readonly'),get=tx.objectStore('state').get('tg-sync-v23');
+    tx.oncomplete=()=>{db.close();resolve(get.result);};
+    tx.onabort=tx.onerror=()=>{db.close();reject(Error('Không đọc được hàng đợi. Chưa thay đổi dữ liệu.'));};
+   }catch{db.close();reject(Error('Không tìm thấy vùng dữ liệu cần kiểm tra trên máy.'));}
+  };
+ });
+}
+const run=document.getElementById('run');
+run.onclick=async()=>{
+ run.disabled=true;copy.disabled=true;out.value='';status.textContent='Đang đọc trên máy…';
+ try{out.value=measure(await readQueue());copy.disabled=false;status.textContent='Xong. Chỉ gửi lại đoạn kết quả bên dưới.';}
+ catch(e){status.textContent=e.message;}finally{run.disabled=false;}
+};
+copy.onclick=async()=>{
+ try{await navigator.clipboard.writeText(out.value);status.textContent='Đã sao chép kết quả.';}
+ catch{out.select();status.textContent='Anh bấm Ctrl+C để sao chép đoạn đã chọn.';}
+};
+</script></body></html>
