@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{DatabaseSync}=require('node:sqlite');
+const db=new DatabaseSync(':memory:');db.exec(fs.readFileSync(require('node:path').join(__dirname,'schema-integrity-local.sql'),'utf8'));
+const project=c=>({...c,...(c.kind==='orders'&&c.payload?.quoteSourceCode?{normalizedQuoteCode:c.payload.quoteSourceCode.normalize('NFC').trim().toLocaleLowerCase('vi')}: {})});
+const take=(o,a)=>{const at=db.prepare('SELECT seq FROM ex261209_ix_head').get().seq;const bytes=JSON.stringify(a.map(project));const sha=crypto.createHash('sha256').update(bytes).digest('hex');db.prepare('INSERT INTO ex261209_ix_part VALUES(?,?,?,?)').run(o,0,sha,bytes);db.prepare('INSERT INTO ex261209_ix_receipt VALUES(?,?,?,?,?)').run(o,at+1,1,a.length,JSON.stringify([sha]));};
+const r=(kind,id,base,details)=>({kind,id,base,payload:details?{id,...details}:null});
+const order=(id,base,more={})=>r('orders',id,base,{partnerId:'p',amount:100000.25,...more});
+take('a',[r('partners','p',0,{type:'customer'}),order('o',0,{quoteSourceCode:'  BÁO-01 ',quoteTransferId:'transfer-1'})]);
+assert.throws(()=>take('b',[order('dup',0,{quoteSourceCode:'ba\u0301o-01'})]),/UNIQUE/);
+assert.throws(()=>take('c',[order('dup',0,{quoteDirectFingerprint:'transfer-1'})]),/UNIQUE/);
+assert.equal(db.prepare('SELECT seq FROM ex261209_ix_head').get().seq,4);
+take('d',[order('o',1),order('ok',0,{quoteSourceCode:' ba\u0301o-01 ',quoteDirectFingerprint:'transfer-1'})]);
+assert.equal(db.prepare("SELECT owner FROM ex261209_ix_quote_key WHERE domain='c'").get().owner,'ok');
+console.log('PASS NFC/case/whitespace quote uniqueness and transfer keys, including released keys within same commit');

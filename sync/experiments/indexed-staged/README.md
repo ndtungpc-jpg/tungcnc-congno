@@ -1,0 +1,12 @@
+# Đồng bộ theo phần, chỉ công bố khi đủ lô — thực nghiệm
+Không gọi từ ứng dụng. Tuyệt đối không chạy SQL này vào Production. Bảng có tiền tố ex261209_ chỉ dành cho sổ giả cô lập.
+
+- schema-proof.sql: thử trực tiếp trên D1 và Worker thật. Phần tối đa 32 KB và 100 bản ghi, băm SHA-256 theo byte gốc phía Worker. Mỗi phần là một UPSERT, từ chối trùng chỉ số khác nội dung. Thử trên D1 đường thuần SQL có 712.989 byte, 25 phần, 544 dòng; commit đọc 3.317, ghi 1.092, SQL 4,66 ms. Khi thiếu phần không có biên nhận và không tăng mốc. Đủ phần, mỗi commit có biên nhận/mốc riêng, gửi lại không cộng lần nữa. Thời gian SQL không phải CPU Worker.
+- schema-integrity-local.sql: bổ sung kiểm tra các dòng liên quan qua chỉ mục, không duyệt vòng cả sổ trên Worker: quan hệ khách/đơn/thu, thanh toán vượt, nhóm thu đầy đủ và khóa báo giá. Tên mã báo giá NFC + trim + hạ chữ tiếng Việt phải do Worker chiếu ra, không tin trường projection của thiết bị. Khi nhiều đơn hợp lệ thay đổi cùng lượt, xóa các khóa cũ thuộc những đơn đó trước khi kiểm khóa mới. Quy tắc tiền lẻ được giữ.
+- Chạy `python3 sync/experiments/indexed-staged/integrity-test.py` và `node sync/experiments/indexed-staged/quote-keys-test.cjs` từ bất kỳ thư mục.
+- Chưa chuyển danh tính thiết bị thật, chữ ký Cloud Access, snapshot hoặc giao thức client. Chưa gắn schema hardened vào Worker thật. Không dùng prototype để nhập lại tệp hay thay dữ liệu gốc. Họ tên khách và tài nguyên Cloud không nằm trong các mẫu.
+
+## Cổng tích hợp
+1. Client giữ nguyên ID lô, giữ bản gốc pending trong IndexedDB cho đến khi pull xác nhận. Thăm dò khả năng máy chủ trước khi chia; không để bản cũ tự reset. Mọi phần mang device ID/lô/chỉ số, hash; các phần cùng một lô giữ đủ điều kiện để bỏ dở/tiếp tục, replay bytes, cũng như chống trộn hai máy. Phần raw phục vụ replay phải giữ nguyên; projection chuẩn hóa khóa báo giá tách riêng. Không làm lộ bản chưa commit ở API phía điện thoại.
+2. Worker dùng từng phần đã xác thực; không xác thực lại toàn sổ khi commit. Lưu gọn biên nhận gồm mã lô, thiết bị, mốc, dấu vân tay và số phần. Kiểm toán nghiệp vụ còn phải so đầy đủ với safety/core.js, ca cạnh tranh, tombstone, phiên bản lịch sử, số tiền và thanh toán.
+3. Migrate từ sổ JSON hiện tại chỉ ở bản sao trước: xác nhận đầy đủ mọi phiên bản kể cả tombstone, thứ tự bản ghi (cộng tiền phân lẻ và hiển thị), hash/đếm tổng, biên nhận lịch sử; bộ đọc pull/status/snapshot mới phải sử dụng vùng ghi theo trang và giữ giao thức xác thực. Số liệu và mốc chỉ được xác nhận đúng sau đối chiếu hai thiết bị. Đừng đưa SQL hiện tại lên Production.
