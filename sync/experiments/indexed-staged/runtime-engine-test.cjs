@@ -161,6 +161,41 @@ function queries(s){
 
 
 
+ if(switchTest&&measuredShape){
+  // Both devices save while offline. No network is required for either write.
+  const A=await pc.store.read(),B=await phone.store.read();assert.equal(A.meta.cursor,9);assert.equal(B.meta.cursor,9);
+  const ma=structuredClone(A.main),mb=structuredClone(B.main);
+  for(let i=0;i<241;i++){
+   const id='pc-next-month-'+i,o={id,partnerId:'p',title:'Tháng sau '+id,code:id,amount:120000.25+i,created:'2026-12-10',details:'Vách gỗ'.repeat(100)};
+   ma.orders.push(o);ma.audit.push({id:'audit-'+id,action:'create',kind:'orders',recordId:id,before:null,after:o,at:'2026-12-10T00:00:00Z'});
+  }
+  ma.payments.push({id:'pc-month-receipt',orderId:'pc-next-month-0',partnerId:'p',amount:22000.25,date:'2026-12-10'});
+  mb.orders.push({id:'phone-new-order',partnerId:'p',title:'Đơn lẻ điện thoại',code:'phone-new-order',amount:150000.25});
+  mb.payments.push({id:'phone-live-receipt',orderId:'order-0',partnerId:'p',amount:12000.25,date:'2026-12-10'});
+  C.validate(ma);C.validate(mb);
+  const beforeTraffic=forwarded;
+  assert(await pc.engine.saveLocal(A.main,ma));assert(await phone.engine.saveLocal(B.main,mb));assert.equal(forwarded,beforeTraffic);
+  const pcOp=(await pc.store.read()).meta.outbox[0],phoneOp=(await phone.store.read()).meta.outbox[0];
+  assert.equal(pcOp.changes.length,483);assert.equal(phoneOp.changes.length,2);
+  await phone.engine.tick();await pc.engine.tick();await phone.engine.tick();
+  const pcFinal=await pc.store.read(),phoneFinal=await phone.store.read();
+  assert.equal(pcFinal.meta.cursor,11);assert.equal(phoneFinal.meta.cursor,11);
+  assert.equal(pcFinal.meta.outbox.length,0);assert.equal(phoneFinal.meta.outbox.length,0);
+  const aRecords=C.records(pcFinal.main),bRecords=C.records(phoneFinal.main);
+  assert(C.same(aRecords,bRecords),'Different records: '+JSON.stringify([...new Set([...Object.keys(aRecords),...Object.keys(bRecords)])].filter(k=>!C.same(aRecords[k]??null,bRecords[k]??null)).slice(0,5)));
+  assert(C.same(C.summary(pcFinal.main),C.summary(phoneFinal.main)));
+  assert(C.same(pcFinal.meta.versions,phoneFinal.meta.versions));
+  const cloudFinal=await phone.engine.snapshot(phoneFinal.meta);
+  assert(C.same(C.records(cloudFinal.data),bRecords));assert(C.same(C.summary(cloudFinal.data),C.summary(phoneFinal.main)));
+  assert.equal(pcFinal.main.orders.filter(x=>x.id.startsWith('pc-next-month-')).length,241);
+  assert.equal(pcFinal.main.orders.filter(x=>x.id==='phone-new-order').length,1);
+  for(const [id,amount] of [['pc-month-receipt',22000.25],['phone-live-receipt',12000.25]]){
+   assert.deepEqual(pcFinal.main.payments.filter(x=>x.id===id).map(x=>x.amount),[amount]);
+  }
+  const receipts=await db.prepare('SELECT op,seq FROM ex261209_ix2_receipt WHERE seq>9 ORDER BY seq').all();
+  assert.deepEqual(receipts.results.map(x=>[x.op,x.seq]),[[phoneOp.operationId,10],[pcOp.operationId,11]]);
+  console.log('PASS offline PC batch + phone order/payment: both replicas converge, two receipts, exact decimal amounts');
+ }
  if(switchTest){
   const original=await db.prepare('SELECT seq FROM ex261209_ix2_head WHERE key=1').first();
   await db.prepare("UPDATE ex261209_ix2_switch_gate SET mode='recovery' WHERE id=1").run();
