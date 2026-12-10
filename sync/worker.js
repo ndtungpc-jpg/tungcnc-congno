@@ -83,6 +83,17 @@ async function writePaged(db,row,data,versions,op,digest,receipt,now){
  const prune=db.prepare('DELETE FROM sync_ledger_pages WHERE generation<? AND '+committed).bind(n-1,n,id);
  const result=await db.batch([...archive,update,...pages,log,prune]);return result[archive.length].meta.changes>0;
 }
+// Bounded rehearsal cache keyed by the exact public JWK freshly loaded from D1.
+const deviceKeyCache=new Map();
+async function verifiedDeviceKey(raw){
+ let checked=deviceKeyCache.get(raw);
+ if(!checked){
+  if(deviceKeyCache.size>=16)deviceKeyCache.delete(deviceKeyCache.keys().next().value);
+  checked=crypto.subtle.importKey('jwk',JSON.parse(raw),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  deviceKeyCache.set(raw,checked);
+ }
+ try{return await checked;}catch(e){if(deviceKeyCache.get(raw)===checked)deviceKeyCache.delete(raw);throw e;}
+}
 function unhex(s){if(typeof s!=='string'||!/^([a-f0-9]{2})+$/.test(s))throw Error('Signature invalid');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16))}
 export default {async fetch(request,env){const origin=request.headers.get('Origin'),url=new URL(request.url);const h={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'},out=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:h}),rawOut=text=>new Response(text,{headers:h});if(!ORIGINS.has(origin)&&origin!==env.PAIRING_ORIGIN)return out({error:'Origin not allowed'},403);Object.assign(h,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Device-Id, X-Time, X-Nonce, X-Signature'});if(request.method==='OPTIONS')return new Response(null,{status:204,headers:h});
 try{
@@ -96,7 +107,7 @@ try{
  const deviceId=request.headers.get('X-Device-Id'),time=request.headers.get('X-Time'),nonce=request.headers.get('X-Nonce'),sig=request.headers.get('X-Signature');
  if(!deviceId||!/^\d{13}$/.test(time||'')||Math.abs(now-Number(time))>120000||!/^([a-f0-9]{48})$/.test(nonce||''))return out({error:'Device authentication required'},401);
  const d=await env.DB.prepare('SELECT * FROM sync_devices WHERE id=? AND origin=?').bind(deviceId,origin).first();if(!d||d.status==='revoked')return out({error:'Device revoked or unknown'},401);
- const key=await crypto.subtle.importKey('jwk',JSON.parse(d.public_jwk),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);const message=[request.method,url.pathname+url.search,time,nonce,await hash(raw)].join('\n');if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,unhex(sig),enc.encode(message)))return out({error:'Invalid device signature'},401);
+ const key=env.TG_INDEXED_REHEARSAL==='true'?await verifiedDeviceKey(d.public_jwk):await crypto.subtle.importKey('jwk',JSON.parse(d.public_jwk),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);const message=[request.method,url.pathname+url.search,time,nonce,await hash(raw)].join('\n');if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,unhex(sig),enc.encode(message)))return out({error:'Invalid device signature'},401);
  const inserted=await env.DB.prepare('INSERT OR IGNORE INTO sync_nonces(device_id,nonce,at) VALUES(?,?,?)').bind(deviceId,nonce,now).run();if(!inserted.meta.changes)return out({error:'Replayed request'},401);
  if(url.pathname==='/api/device'&&request.method==='GET')return out({id:d.id,status:d.status});
  if(url.pathname==='/api/device/revoke'&&request.method==='POST'){await env.DB.prepare("UPDATE sync_devices SET status='revoked' WHERE id=?").bind(d.id).run();return out({status:'revoked'});}

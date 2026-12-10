@@ -46,7 +46,7 @@ class SyncEngine{
   const make=(changes,n)=>({...common,n,changes});
   let changes=[];
   for(const c of op.changes){
-   if(changes.length&&(changes.length>=100||bytes(make([...changes,c],parts.length))>30000)){parts.push(make(changes,parts.length));changes=[];}
+   if(changes.length&&(changes.length>=100||bytes(make([...changes,c],parts.length))>22000)){parts.push(make(changes,parts.length));changes=[];}
    if(bytes(make([c],parts.length))>30000)throw Error('Bản ghi vượt kích thước phần; giữ nguyên hàng đợi');
    changes.push(c);
   }
