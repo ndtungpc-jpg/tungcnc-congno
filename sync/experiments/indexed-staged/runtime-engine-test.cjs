@@ -107,6 +107,31 @@ function queries(s){
  const staged=await newcomer.engine.preview();assert.equal(staged.snapshot.sequence,5);
  assert.equal(staged.snapshot.data.orders.length,335);
  assert(C.same((await newcomer.store.read()).main,empty)); // preview never applies real-world data.
+ const pm=(await pc.store.read()).meta, sm=(await phone.store.read()).meta;
+ const base=s.main.orders.find(x=>x.id==='order-0');
+ const edit=(title)=>({kind:'orders',id:base.id,baseVersion:1,payload:{...base,title}});
+ const collision=await Promise.allSettled([
+  pc.engine.stagedPush(pm,pc.engine.op([edit('PC head')],pm)),
+  phone.engine.stagedPush(sm,phone.engine.op([edit('S24 head')],sm))
+ ]);
+ assert.equal(collision.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(collision.find(x=>x.status==='rejected').reason.status,409);
+ const inserts=await Promise.all([
+  pc.engine.stagedPush(pm,pc.engine.op([make('orders','two-a',{partnerId:'p',amount:300000.125,code:'unique-a'})],pm)),
+  phone.engine.stagedPush(sm,phone.engine.op([make('orders','two-b',{partnerId:'p',amount:400000.25,code:'unique-b'})],sm))
+ ]);
+ assert.deepEqual(inserts.map(x=>x.seq).sort((a,b)=>a-b),[7,8]);
+ await pc.engine.tick();await phone.engine.tick();
+ const afterPC=await pc.store.read(),afterPhone=await phone.store.read();
+ assert.equal(afterPC.meta.cursor,8);assert.equal(afterPhone.meta.cursor,8);assert(C.same(afterPC.meta.versions,afterPhone.meta.versions));assert(C.same(afterPC.main,afterPhone.main));
+ const boundary=pc.engine.op([make('orders','large-legal-record',{partnerId:'p',amount:12.5,code:'large-legal-record',note:'ơ'.repeat(14400)})],afterPC.meta);
+ const boundaryCheck=pc.engine.stagedPreflight(boundary);assert(boundaryCheck.ready&&boundaryCheck.largest>28000);
+ assert.equal((await pc.engine.stagedPush(afterPC.meta,boundary)).seq,9);
+ await pc.engine.tick();await phone.engine.tick();
+ const pa=(await pc.store.read()).main,pb=(await phone.store.read()).main;
+ assert(C.same(pa,pb));assert.equal(pb.orders.find(x=>x.id==='large-legal-record').note.length,14400);
 
- console.log(JSON.stringify({pass:true,bytes,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true}));
+
+
+ console.log(JSON.stringify({pass:true,bytes,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true,concurrentConflictSafe:true,independentCommitsMonotonic:true,nearLimitRecordPreserved:true}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());
