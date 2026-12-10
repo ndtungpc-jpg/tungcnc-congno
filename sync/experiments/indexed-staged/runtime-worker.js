@@ -39,8 +39,14 @@ function projection(changes){
   return {kind:c.kind,id:c.id,base:c.baseVersion,payload:c.payload,...(src?{normalizedQuoteCode:src.normalize('NFC').trim().toLocaleLowerCase('vi')}:{})};
  });
 }
-async function routeIndexed({db,device:d,url,method,raw,out,hash}){
+async function routeIndexed({db,device:d,url,method,raw,out,hash,switchTest}){
  const run=(sql,...params)=>db.prepare(sql).bind(...params);
+ if(switchTest&&url.pathname.startsWith('/api/sync/')){
+  const phase=(await run(`SELECT mode FROM ${P}switch_gate WHERE id=1`).first())?.mode;
+  const staged=url.pathname.startsWith('/api/sync/staged/');
+  if(!staged||phase==='frozen'||!['indexed','recovery'].includes(phase)||phase==='recovery'&&method!=='GET')
+   return out({error:'Tạm dừng đồng bộ khi chuyển bản. Giữ nguyên dữ liệu và lô chờ.'},503);
+ }
  const op=url.searchParams.get('op');
  const jobBy=id=>run(`SELECT * FROM ${P}job WHERE op=?`,id).first();
  const receipt=id=>run(`SELECT * FROM ${P}receipt WHERE op=?`,id).first();

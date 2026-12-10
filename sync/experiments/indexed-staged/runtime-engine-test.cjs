@@ -1,9 +1,10 @@
 'use strict';
 const {Miniflare}=require('miniflare'),{indexedDB}=require('fake-indexeddb'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
-const root=path.resolve(__dirname,'../../..'),origin='https://tungcnc-congno.pages.dev',api='https://indexed-rehearsal.invalid';
+const switchTest=process.env.TG_SWITCH_TEST==='1';
+const root=path.resolve(__dirname,'../../..'),origin=switchTest?'https://test-monthly-excel-sync-rehe.tungcnc-congno.pages.dev':'https://tungcnc-congno.pages.dev',api=switchTest?'https://tungcnc-sync-ex261209-rehearsal.fixture.workers.dev':'https://indexed-rehearsal.invalid';
 global.TGSafety=require(root+'/sync/safety.js');global.TGReminderHistory=require(root+'/reminder-history.js');const C=global.TGSyncCore=require(root+'/sync/core.js');
 global.TGSyncReview=require(root+'/sync/reconcile.js');const Engine=require(root+'/sync/engine.js');
-const mf=new Miniflare({modules:true,modulesRoot:root,modulesRules:[{type:'ESModule',include:['sync/worker.js'],fallthrough:true}],scriptPath:__dirname+'/runtime-entry.mjs',compatibilityDate:'2025-07-18',d1Databases:{DB:'only-e2e-synthetic'},bindings:{PUBLIC_INITIAL_BOOTSTRAP:'disabled',TG_INDEXED_REHEARSAL:'true'}});
+const mf=new Miniflare({modules:true,modulesRoot:root,modulesRules:[{type:'ESModule',include:['sync/worker.js'],fallthrough:true}],scriptPath:__dirname+'/runtime-entry.mjs',compatibilityDate:'2025-07-18',d1Databases:{DB:'only-e2e-synthetic'},bindings:{PUBLIC_INITIAL_BOOTSTRAP:'disabled',TG_INDEXED_REHEARSAL:'true',...(switchTest?{PAIRING_ORIGIN:origin,TG_SWITCH_REHEARSAL:'true'}:{})}});
 const read=(db,k)=>new Promise((resolve,reject)=>{const req=db.transaction('s').objectStore('s').get(k);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
 const put=(db,k,v)=>new Promise((resolve,reject)=>{const t=db.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);});
 const open=n=>new Promise((resolve,reject)=>{const q=indexedDB.open(n,1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
@@ -18,7 +19,20 @@ function queries(s){
 }
 (async()=>{
  const db=await mf.getD1Database('DB');
- for(const f of [root+'/sync/schema.sql',__dirname+'/runtime-schema.sql',__dirname+'/runtime-snapshot.sql'])await db.batch(queries(fs.readFileSync(f,'utf8')).map(q=>db.prepare(q)));
+ for(const f of [root+'/sync/schema.sql',__dirname+'/runtime-schema.sql',__dirname+'/runtime-snapshot.sql',...(switchTest?[__dirname+'/runtime-switch-test.sql']:[])])await db.batch(queries(fs.readFileSync(f,'utf8')).map(q=>db.prepare(q)));
+ const pages=switchTest?await import(root+'/functions/api/[[path]].js'):null;
+ const policy={INDEXED_PREVIEW_ENABLED:'true',INDEXED_PREVIEW_ORIGIN:api};
+ let forwarded=0;
+ const viaPages=async(url,options)=>{
+   const u=new URL(url),h=new Headers(options.headers);h.set('Cf-Access-Jwt-Assertion','isolated-test-only');
+   const request=new Request(origin+u.pathname+u.search,{...options,headers:h,duplex:'half'});
+   return pages.onRequest({request,env:policy},async (url,opts)=>{forwarded++;return mf.dispatchFetch(url,{...opts,duplex:'half'});});
+ };
+ if(switchTest){
+   const denied=await pages.onRequest({request:new Request(origin+'/api/device'),env:policy},()=>{throw Error('Forwarded unauthenticated request');});
+   assert.equal(denied.status,401);
+   await assert.rejects(db.prepare('UPDATE sync_state SET version=1 WHERE id=1').run(),/old ledger read-only/);
+ }
  const before=TGSafety.normalize({partners:[{id:'p',type:'customer',name:'Khách giả lập'}],orders:[],payments:[],revision:7});
  const kinds=C.kinds, versions={...C.initialVersions(before),[C.key('orders','deleted-order')]:3};
  const fields=Object.entries(before).map(([k,v])=>[k,kinds.includes(k),kinds.includes(k)?null:v]);
@@ -43,7 +57,7 @@ function queries(s){
   }};
   const engine=new Engine({store,api,origin,indexedRehearsal:true,retryBackoff:true,now:()=>now,cryptoProvider:crypto.webcrypto,onStatus:s=>{status=s},fetcher:async(url,options)=>{
    const u=new URL(url),p=u.pathname;endpoints.push(p);
-   const reply=await mf.dispatchFetch(url,options);
+   const reply=switchTest?await viaPages(url,options):await mf.dispatchFetch(url,options);
    if(label==='pc'&&p.endsWith('/part')&&reply.ok){realParts++;if(realParts===2&&drop)return new Response('Mất mạng ngay sau khi Cloud lưu', {status:503});}
    if(label==='phone'&&p.endsWith('/read-part')&&reply.ok&&badDelivery&&u.searchParams.get('n')==='1'){const a=await reply.json();return Response.json({...a,body:a.body+' '});}
    return reply;
@@ -52,7 +66,8 @@ function queries(s){
  }
  const pc=await device('pc'),phone=await device('phone');
  const candidate=structuredClone(before);candidate.revision=8;
- for(let i=0;i<335;i++){
+ const measuredShape=process.env.TG_PC483==='1',orderCount=measuredShape?241:335;
+ for(let i=0;i<orderCount;i++){
   const id='order-'+i, o={id,partnerId:'p',title:'Vách thờ giả '+id,code:id,amount:170000.25+i,created:'2026-12-09',details:'Gỗ MDF – hoa văn vách 🪵 '.repeat(measuredShape?(i===0?150:48):32)};
   candidate.orders.push(o);candidate.audit.push({id:'audit-'+id,action:'create',kind:'orders',recordId:id,before:null,after:o,at:'2026-12-09T00:00:00Z'});
  }
@@ -60,8 +75,21 @@ function queries(s){
  C.validate(candidate);
  assert(await pc.engine.saveLocal(before,candidate));
  const pending=(await pc.store.read()).meta.outbox[0],key=pending.operationId,bytes=Buffer.byteLength(JSON.stringify(pending));
- assert(bytes>700000&&bytes<900000,`${bytes}`);
+ const preflight=pc.engine.stagedPreflight(pending);
+ if(measuredShape)assert(preflight.changes===483&&preflight.ready&&bytes>=613961&&preflight.largest>=4402,JSON.stringify(preflight));
+ else assert(bytes>700000&&bytes<900000,JSON.stringify(preflight));
  const unauth=await mf.dispatchFetch(api+'/api/sync/staged/status?op='+key,{headers:{Origin:origin}});assert.equal(unauth.status,401);
+ if(switchTest){
+  // Represent an already-open cached client: it uses the old wire protocol but the same saved database.
+  const cached=new Engine({...pc.engine,indexedRehearsal:false,retryBackoff:false});
+  await cached.tick();const held=await pc.store.read();
+  assert.equal(pc.status(),'Lỗi đồng bộ');assert.match(held.meta.error,/Tạm dừng/);
+  assert.equal(held.meta.cursor,3);assert.deepEqual(held.meta.outbox,[pending]);assert(C.same(held.main,candidate));
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM ex261209_ix2_part').first()).n,0);
+  await assert.rejects(pc.engine.stagedPush(held.meta,pending),e=>e.status===503);
+  await db.prepare("UPDATE ex261209_ix2_switch_gate SET mode='indexed' WHERE id=1").run();
+  await cached.tick();assert.deepEqual((await pc.store.read()).meta.outbox,[pending]);
+ }
  await pc.engine.tick();assert.equal(pc.status(),'Chờ gửi lại');assert.deepEqual((await pc.store.read()).meta.outbox[0],pending);assert.equal((await pc.store.read()).meta.cursor,3);
  await phone.engine.tick();assert.equal((await phone.store.read()).main.orders.length,0);
  assert.equal((await db.prepare('SELECT count(*) AS n FROM ex261209_ix2_receipt').first()).n,0);
@@ -133,5 +161,16 @@ function queries(s){
 
 
 
- console.log(JSON.stringify({pass:true,bytes,changes:preflight.changes,largest:preflight.largest,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true,concurrentConflictSafe:true,independentCommitsMonotonic:true,nearLimitRecordPreserved:true}));
+ if(switchTest){
+  const original=await db.prepare('SELECT seq FROM ex261209_ix2_head WHERE key=1').first();
+  await db.prepare("UPDATE ex261209_ix2_switch_gate SET mode='recovery' WHERE id=1").run();
+  const m=(await pc.store.read()).meta;
+  const extra=pc.engine.op([make('orders','blocked-in-recovery',{partnerId:'p',amount:9,code:'blocked-in-recovery'})],m);
+  await assert.rejects(pc.engine.stagedPush(m,extra),e=>e.status===503);
+  assert.equal((await pc.engine.snapshot(m)).sequence,original.seq);
+  assert.equal((await db.prepare('SELECT version FROM sync_state WHERE id=1').first()).version,0);
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM sync_operations').first()).n,0);
+  assert(forwarded>100);
+ }
+ console.log(JSON.stringify({pass:true,sameOriginSwitch:switchTest,bytes,changes:preflight.changes,largest:preflight.largest,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true,concurrentConflictSafe:true,independentCommitsMonotonic:true,nearLimitRecordPreserved:true}));
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());

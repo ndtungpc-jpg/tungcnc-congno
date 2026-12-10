@@ -1,12 +1,13 @@
 // Candidate preview-only proxy. No production routing and no implicit activation.
-const HOST='test-monthly-excel-sync-rehe.tungcnc-congno.pages.dev';
+export const HOST='test-monthly-excel-sync-rehe.tungcnc-congno.pages.dev';
 const PATH=/^\/api\/sync\/staged\/(status|part|commit|pull|read-part|snapshot-start|snapshot-page)$/;
+const COMPAT=new Map([['/api/device','GET'],['/api/sync/pull','GET'],['/api/sync/snapshot','GET'],['/api/sync/status','GET'],['/api/sync/push','POST']]);
 const METHODS={status:'GET',part:'POST',commit:'POST',pull:'GET','read-part':'GET','snapshot-start':'GET','snapshot-page':'GET'};
 export async function route({request,env,fetcher=fetch}){
  const u=new URL(request.url),match=PATH.exec(u.pathname),base={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Cookie'};
  const fail=(error,status)=>new Response(JSON.stringify({error}),{status,headers:base});
- if(u.protocol!=='https:'||u.hostname!==HOST||!match||env.INDEXED_PREVIEW_ENABLED!=='true')return fail('Không hỗ trợ trên địa chỉ này',404);
- if(request.method!==METHODS[match[1]])return fail('Phương thức không được hỗ trợ',405);
+ if(u.protocol!=='https:'||u.hostname!==HOST||!(match||COMPAT.has(u.pathname))||env.INDEXED_PREVIEW_ENABLED!=='true')return fail('Không hỗ trợ trên địa chỉ này',404);
+ if(request.method!==(match?METHODS[match[1]]:COMPAT.get(u.pathname)))return fail('Phương thức không được hỗ trợ',405);
  const epoch=env.INDEXED_PREVIEW_ORIGIN;
  if(typeof epoch!=='string'||!/^https:\/\/tungcnc-sync-ex261209-rehearsal\.[a-z0-9-]+\.workers\.dev$/.test(epoch))return fail('Đích bản thử chưa được cấu hình',503);
  const token=request.headers.get('Cf-Access-Jwt-Assertion');
