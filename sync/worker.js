@@ -1,3 +1,4 @@
+import './experiments/indexed-staged/runtime-worker.js';
 import './safety.js';import '../reminder-history.js';import './core.js';import './pairing.js';
 const C=globalThis.TGSyncCore,ORIGINS=new Set(["https://tungcnc-congno.pages.dev"]);
 const enc=new TextEncoder(),hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -110,6 +111,7 @@ try{
  }
  if(env.ENABLE_DEVICE_PAIRING==='true'){const result=await globalThis.TGDevicePairing.route({db:env.DB,request,raw,device:d,origin,now,out,hash,initialDevice:env.ENABLE_PREVIEW_INITIAL_DEVICE==='true'&&origin===env.PAIRING_ORIGIN&&!ORIGINS.has(origin)?{origin:env.INITIAL_DEVICE_ORIGIN,hash:env.INITIAL_DEVICE_GRANT_HASH,expires:Number(env.INITIAL_DEVICE_GRANT_EXPIRES)}:null});if(result)return result;}
  if(d.status!=='approved')return out({error:'Device awaits owner approval'},403);
+ if(env.TG_INDEXED_REHEARSAL==='true'){const staged=await globalThis.TGIndexedRehearsalRoute({db:env.DB,device:d,url,method:request.method,raw,out,hash});if(staged)return staged;}
  if(env.INITIAL_CHUNKS_ENABLED==='true'){
   if(/^\/api\/sync\/initial\/(status|begin|part|finish)$/.test(url.pathname))return globalThis.TGInitialUpload.route({db:env.DB,device:d,raw,path:url.pathname,method:request.method,out,release:env.INITIAL_CHUNKS_RELEASE});
   if(url.pathname==='/api/sync/push'&&(await env.DB.prepare("SELECT 1 AS active FROM sync_initial_jobs WHERE id=1 AND status='uploading'").first()))return out({error:'Đang khởi tạo sổ Cloud. Tạm dừng gửi thay đổi thường.'},423);

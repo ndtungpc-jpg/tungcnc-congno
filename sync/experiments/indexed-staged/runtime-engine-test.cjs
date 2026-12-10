@@ -1,0 +1,85 @@
+'use strict';
+const {Miniflare}=require('miniflare'),{indexedDB}=require('fake-indexeddb'),assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'../../..'),origin='https://tungcnc-congno.pages.dev',api='https://indexed-rehearsal.invalid';
+global.TGSafety=require(root+'/sync/safety.js');global.TGReminderHistory=require(root+'/reminder-history.js');const C=global.TGSyncCore=require(root+'/sync/core.js');
+global.TGSyncReview=require(root+'/sync/reconcile.js');const Engine=require(root+'/sync/engine.js');
+const mf=new Miniflare({modules:true,modulesRoot:root,scriptPath:root+'/sync/worker.js',compatibilityDate:'2025-07-18',d1Databases:{DB:'only-e2e-synthetic'},bindings:{PUBLIC_INITIAL_BOOTSTRAP:'disabled',TG_INDEXED_REHEARSAL:'true'}});
+const read=(db,k)=>new Promise((resolve,reject)=>{const req=db.transaction('s').objectStore('s').get(k);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+const put=(db,k,v)=>new Promise((resolve,reject)=>{const t=db.transaction('s','readwrite');t.objectStore('s').put(v,k);t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);});
+const open=n=>new Promise((resolve,reject)=>{const q=indexedDB.open(n,1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+function queries(s){
+ const out=[];let block='',trigger=false;
+ for(const l of s.split(/\r?\n/)){
+  if(!l.trim()||l.trimStart().startsWith('--'))continue;
+  if(/^CREATE TRIGGER/.test(l))trigger=true;
+  block+=l+'\n';if(trigger&&/^END;/.test(l)||!trigger&&/;\s*$/.test(l)){out.push(block.trim());block='';trigger=false;}
+ }
+ assert(!block.trim());return out;
+}
+(async()=>{
+ const db=await mf.getD1Database('DB');
+ for(const f of [root+'/sync/schema.sql',__dirname+'/runtime-schema.sql',__dirname+'/runtime-snapshot.sql'])await db.batch(queries(fs.readFileSync(f,'utf8')).map(q=>db.prepare(q)));
+ const before=TGSafety.normalize({partners:[{id:'p',type:'customer',name:'Khách giả lập'}],orders:[],payments:[],revision:7});
+ const kinds=C.kinds, versions={...C.initialVersions(before),[C.key('orders','deleted-order')]:3};
+ const fields=Object.entries(before).map(([k,v])=>[k,kinds.includes(k),kinds.includes(k)?null:v]);
+ await db.batch([
+  db.prepare('INSERT INTO ex261209_ix2_record VALUES(?,?,?,?)').bind('partners','p',1,JSON.stringify(before.partners[0])),
+  db.prepare('INSERT INTO ex261209_ix2_record VALUES(?,?,?,NULL)').bind('orders','deleted-order',3),
+  db.prepare('INSERT INTO ex261209_ix2_ordering VALUES(?,?,?,0)').bind('partners','p',0),
+  db.prepare('INSERT INTO ex261209_ix2_ordering VALUES(?,?,?,0)').bind('orders','deleted-order',1),
+  db.prepare('INSERT INTO ex261209_ix2_snapshot_meta VALUES(1,?)').bind(JSON.stringify(fields))
+ ]);
+ let now=Date.now(), drop=true, realParts=0, badDelivery=true;const endpoints=[];
+ async function device(label){
+  const local=await open('synthetic-'+label+'-'+crypto.randomUUID()),deviceId=crypto.randomUUID(),keys=await crypto.webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']),publicJwk=await crypto.webcrypto.subtle.exportKey('jwk',keys.publicKey);
+  await db.prepare('INSERT INTO sync_devices VALUES (?,?,?,?,?,?)').bind(deviceId,JSON.stringify(publicJwk),origin,label,'approved',Date.now()).run();
+  await put(local,'canonical',{main:before,meta:{enabled:true,deviceId,privateKey:keys.privateKey,publicJwk,registered:true,approved:true,cursor:3,versions,serial:1,outbox:[],backups:[]}});
+  let status='';
+  const store={read:()=>read(local,'canonical'),async write(expected,serial,next,meta){
+   // One readwrite transaction: exact same compare/commit shape as the app.
+   await new Promise((resolve,reject)=>{const tx=local.transaction('s','readwrite'),os=tx.objectStore('s'),get=os.get('canonical');
+    get.onsuccess=()=>{const cur=get.result;if(cur.meta.serial!==serial||!C.same(cur.main,expected)){tx.abort();return;}os.put({meta,main:next||cur.main},'canonical');};
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(Error('Compare-and-swap failed'));});
+  }};
+  const engine=new Engine({store,api,origin,indexedRehearsal:true,retryBackoff:true,now:()=>now,cryptoProvider:crypto.webcrypto,onStatus:s=>{status=s},fetcher:async(url,options)=>{
+   const u=new URL(url),p=u.pathname;endpoints.push(p);
+   const reply=await mf.dispatchFetch(url,options);
+   if(label==='pc'&&p.endsWith('/part')&&reply.ok){realParts++;if(realParts===2&&drop)return new Response('Mất mạng ngay sau khi Cloud lưu', {status:503});}
+   if(label==='phone'&&p.endsWith('/read-part')&&reply.ok&&badDelivery&&u.searchParams.get('n')==='1'){const a=await reply.json();return Response.json({...a,body:a.body+' '});}
+   return reply;
+  }});
+  return {engine,store,status:()=>status}
+ }
+ const pc=await device('pc'),phone=await device('phone');
+ const candidate=structuredClone(before);candidate.revision=8;
+ for(let i=0;i<335;i++){
+  const id='order-'+i, o={id,partnerId:'p',title:'Vách thờ giả '+id,code:id,amount:170000.25+i,created:'2026-12-09',details:'Gỗ MDF – hoa văn vách 🪵 '.repeat(32)};
+  candidate.orders.push(o);candidate.audit.push({id:'audit-'+id,action:'create',kind:'orders',recordId:id,before:null,after:o,at:'2026-12-09T00:00:00Z'});
+ }
+ candidate.payments.push({id:'partial-m001',orderId:'order-0',partnerId:'p',amount:32000.125,date:'2026-12-09',method:'Chuyển khoản'});
+ C.validate(candidate);
+ assert(await pc.engine.saveLocal(before,candidate));
+ const pending=(await pc.store.read()).meta.outbox[0],key=pending.operationId,bytes=Buffer.byteLength(JSON.stringify(pending));
+ assert(bytes>700000&&bytes<900000,`${bytes}`);
+ const unauth=await mf.dispatchFetch(api+'/api/sync/staged/status?op='+key,{headers:{Origin:origin}});assert.equal(unauth.status,401);
+ await pc.engine.tick();assert.equal(pc.status(),'Chờ gửi lại');assert.deepEqual((await pc.store.read()).meta.outbox[0],pending);assert.equal((await pc.store.read()).meta.cursor,3);
+ await phone.engine.tick();assert.equal((await phone.store.read()).main.orders.length,0);
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM ex261209_ix2_receipt').first()).n,0);
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM ex261209_ix2_part').first()).n,2);
+ drop=false;now+=91000;
+ await pc.engine.tick();assert.equal(pc.status(),'Đã đồng bộ',JSON.stringify((await pc.store.read()).meta.conflict));
+ assert.equal((await pc.store.read()).meta.outbox.length,0);assert.equal((await pc.store.read()).meta.cursor,4);
+ await phone.engine.tick();assert.equal(phone.status(),'Lỗi đồng bộ');assert.equal((await phone.store.read()).main.orders.length,0);assert.equal((await phone.store.read()).meta.cursor,3);
+ badDelivery=false;await phone.engine.tick();assert.equal(phone.status(),'Đã đồng bộ', (await phone.store.read()).meta.error);
+ const p=await pc.store.read(),s=await phone.store.read();assert(C.same(p.main,s.main));assert(C.same(p.meta.versions,s.meta.versions));assert.equal(s.main.payments[0].amount,32000.125);
+ const r=(await db.prepare('SELECT op,seq,expected_parts FROM ex261209_ix2_receipt').first());assert.equal(r.op,key);assert.equal(r.seq,4);assert.equal(realParts,r.expected_parts);
+ assert(!endpoints.includes('/api/sync/push'));
+ const cloud=await phone.engine.snapshot(s.meta);
+ assert.equal(cloud.sequence,4);
+ assert.equal(cloud.versions[C.key('orders','deleted-order')],3);
+ assert(C.same(cloud.data.orders,s.main.orders));
+ assert(C.same(cloud.data.payments,s.main.payments));
+ assert(C.same(cloud.versions,s.meta.versions));
+ assert(C.same(C.summary(cloud.data),C.summary(s.main)));
+ console.log(JSON.stringify({pass:true,bytes,parts:r.expected_parts,orders:s.main.orders.length,summary:C.summary(s.main),signed:true,indexedDB:true,lossSafe:true,hashRejectSafe:true,oneReceipt:true,pagedSnapshot:true,tombstone:true}));
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose());

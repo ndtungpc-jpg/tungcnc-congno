@@ -1,0 +1,10 @@
+# Engine + Worker theo phần (diễn tập, không phát hành)
+Chỉ chạy với hai cờ thử độc lập: Engine `indexedRehearsal:true`, Worker `TG_INDEXED_REHEARSAL=true`; không có thay đổi cấu hình Production. Các route mới nằm sau xác minh chữ ký và quyền approved hiện hành. Vùng SQL mới `ex261209_ix2_` dành riêng kho giả. Khi bật cờ Worker thử, các lối sync cũ bị chặn nhằm không ghi vào hai kho. Không bật các cờ này trên app thật.
+
+- `runtime-schema.sql` lưu raw đã ký/băm, phần chiếu cho chỉ mục và biên nhận có chủ thiết bị; SHA cho từng phần có cả mã lô/thiết bị. Commit nguyên tử khi đủ phần, kiểm CAS từng bản ghi, mã báo giá NFC và nhóm thu. Lô chưa commit không thể kéo từ máy khác.
+- `runtime-snapshot.sql` lưu thứ tự ổn định và phiên bản bản ghi đã xóa. Snapshot tải dần theo mốc cố định; nếu đổi mốc hoặc sai phần thì dừng, không áp dụng một phần.
+- `runtime-engine-test.cjs` chạy Engine PC/S24 giả, chữ ký ECDSA thật, hai IndexedDB giả lập và Worker/D1 engine cục bộ. Lô 892.040 byte, 31 phần, 335 đơn và khoản trả lẻ. Chủ ý làm mất ACK phần thứ hai và làm hỏng phần bên nhận: hàng đợi giữ nguyên khi lỗi, nhận lại đúng một biên nhận; snapshot và số tiền đối chiếu chính xác.
+- Chạy `NODE_PATH=/path/to/node_modules node sync/experiments/indexed-staged/runtime-engine-test.cjs` với Miniflare 3 + fake-indexeddb. Chạy thêm `node sync/tests/retry-backoff.cjs && node sync/tests/paged-ledger-incident.cjs` cho đường cũ.
+
+## Còn chặn phát hành
+Không tự kích hoạt dựa trên kết quả này. Cần tích hợp đầy đủ luồng Access xác minh chủ sở hữu ở cùng-origin, kiểm mọi nghiệp vụ tương đương safety/core (nhất là restore, nhắc nợ, lịch sử trả góp, hủy), lô có một bản ghi vượt kích thước, làm rõ tình huống nhiều máy cùng ghi, và chính sách dọn các phần đã bỏ dở. Cần trình chuyển hồi phục sổ cũ + biên nhận cũ với kiểm hash, phép đếm và hai bản đọc lại; chưa thể đọc mốc thấp hơn 3 ở rehearsal. Kiểm mốc/lookup snapshot phụ trợ trong giao diện, CPU theo đường thật, tương thích service worker cũ và lưu dự phòng độc lập. Không đụng dữ liệu thật cho đến khi có phê duyệt và đường lùi đã thử.
