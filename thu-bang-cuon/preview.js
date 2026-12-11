@@ -1,6 +1,7 @@
 'use strict';
 let state={partners:[],orders:[],payments:[],audit:[]},ticket=0,urls=[];
 const byId=id=>document.getElementById(id),customer=byId('customer'),mode=byId('mode'),statusLine=byId('status'),images=byId('images');
+const money=n=>new Intl.NumberFormat('vi-VN').format(Math.round(Number(n)||0))+'đ';
 const partner=id=>state.partners.find(x=>x.id===id);
 const balance=o=>o.cancelled?0:o.amount-state.payments.filter(p=>p.orderId===o.id).reduce((v,p)=>v+p.amount,0);
 const friendlyPaymentNote=p=>String(p.note??'').replace(/\s*·\s*(?:Phân bổ|Chi NCC)\s+[a-z0-9-]+\s*$/i,'').trim();
