@@ -39,7 +39,8 @@ function projection(changes){
   return {kind:c.kind,id:c.id,base:c.baseVersion,payload:c.payload,...(src?{normalizedQuoteCode:src.normalize('NFC').trim().toLocaleLowerCase('vi')}:{})};
  });
 }
-async function routeIndexed({db,device:d,url,method,raw,out,hash,switchTest}){
+async function routeIndexed({db,device:d,url,method,raw,out,hash,switchTest,anchorSequence}){
+ const anchor=Number.isSafeInteger(anchorSequence)&&anchorSequence>=0?anchorSequence:3;
  const run=(sql,...params)=>db.prepare(sql).bind(...params);
  if(switchTest&&url.pathname.startsWith('/api/sync/')){
   const phase=(await run(`SELECT mode FROM ${P}switch_gate WHERE id=1`).first())?.mode;
@@ -98,7 +99,7 @@ async function routeIndexed({db,device:d,url,method,raw,out,hash,switchTest}){
  }
  if(url.pathname==='/api/sync/staged/snapshot-page'&&method==='GET'){
   const seq=Number(url.searchParams.get('seq')),after=Number(url.searchParams.get('after'));
-  if(!Number.isSafeInteger(seq)||seq<3||!Number.isSafeInteger(after)||after< -1)return out({error:'Trang snapshot không hợp lệ'},400);
+  if(!Number.isSafeInteger(seq)||seq<anchor||!Number.isSafeInteger(after)||after< -1)return out({error:'Trang snapshot không hợp lệ'},400);
   const r=await run(`WITH candidates AS (
     SELECT o.pos,o.kind,o.id,o.missing_version,r.v,r.body FROM ${P}ordering o JOIN ${P}record r ON r.kind=o.kind AND r.id=o.id
     WHERE o.pos>? AND (SELECT seq FROM ${P}head WHERE key=1)=? ORDER BY o.pos LIMIT 24
@@ -112,7 +113,7 @@ async function routeIndexed({db,device:d,url,method,raw,out,hash,switchTest}){
   const after=Number(url.searchParams.get('after'));
   const at=await head();
   if(!Number.isSafeInteger(after)||after<0||after>at)return out({error:'Mốc máy không khớp kho thử'},409);
-  if(after<3)return out({status:'snapshot-required',sequence:at,error:'Thiết bị cần đối chiếu với bản sao sổ trước khi nhận; không ghi đè tự động'},409);
+  if(after<anchor)return out({status:'snapshot-required',sequence:at,error:'Thiết bị cần đối chiếu với bản sao sổ trước khi nhận; không ghi đè tự động'},409);
   const rows=(await run(`SELECT r.op,r.seq,r.manifest AS hashes,r.expected_rows AS rows,j.device AS deviceId,j.occurred AS occurredAt FROM ${P}receipt r JOIN ${P}job j ON r.op=j.op WHERE r.seq>? ORDER BY r.seq LIMIT 10`,after).all()).results;
   return out({operations:rows.map(r=>({operationId:r.op,sequence:r.seq,hashes:JSON.parse(r.hashes),rows:r.rows,deviceId:r.deviceId,occurredAt:r.occurredAt})),hasMore:rows.length===10});
  }
