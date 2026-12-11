@@ -92,7 +92,23 @@ const REPORT_HEADERS=['STT','Ngày','Nội dung','Khối lượng/ĐVT','Đơn g
 const REPORT_COLUMNS={widths:[5,11,41,15,14,14],padding:10};
 const REPORT_COLORS={navy:'#102643',ink:'#18212b',header:'#e2ecef',stripe:'#f0f5f8',paid:'#f2faeb',green:'#356c3e',line:'#a9c1ce',summary:'#edf3f6'};
 function reportDay(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&excelDate(value)===value?value:'';}
-function reportDisplayQuantity(x,item=false,digits=3){const unit=String((typeof MonthImport!=='undefined'?MonthImport.itemUnit(x):x.unit)||'').trim().replace(/^m2$/i,'m²').replace(/^(m dài|mét dài)$/i,'md');if(!unit)return '–';const suffix=digits!==2&&unit.toLocaleLowerCase('vi')==='cái'?'':' '+unit;const measured=['m²','md'].includes(unit),raw=item?x.quantity:measured?x.basisQuantity:(x.quantity??x.basisQuantity),empty=raw==null||typeof raw==='string'&&!raw.trim();if(empty)return '1'+suffix;if(typeof raw==='boolean'||!Number.isFinite(Number(raw)))return '–';return new Intl.NumberFormat('vi-VN',{maximumFractionDigits:digits,minimumFractionDigits:digits===2&&!Number.isInteger(Number(raw))?2:0}).format(Number(raw))+suffix;}
+// Report-only fix for a free-text Excel item; never guess a piece count.
+function scrollTrimUnit(x,unit){
+ const normal=s=>String(s??'').normalize('NFC').toLocaleLowerCase('vi').replace(/[\s\u00a0]+/gu,' ').trim();
+ const title=normal(x.excelSource?.title||x.name||x.title);
+ const words=s=>s.replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const item='phào nẹp góc chỉ mộc';
+ const matches=s=>(' '+s+' ').includes(' '+item+' ');
+ if(!matches(words(title)))return unit;
+ const saved=normal(x.unit);
+ if(saved&&saved!=='cái')return saved==='m2'?'m²':/^(m dài|mét dài)$/.test(saved)?'md':saved;
+ if(unit&&unit!=='cái')return unit;
+ if(saved==='cái'&&!x.excelSource)return unit; // explicit piece unit outside monthly import
+ const packaged=s=>s==='bộ '+item||s.startsWith('bộ '+item+' ');
+ const detail=title.replace(/^bộ\s+.+?\s+[-–—]\s+/u,'');
+ return packaged(words(title))||packaged(words(detail))?'bộ':'';
+}
+function reportDisplayQuantity(x,item=false,digits=3){let unit=String((typeof MonthImport!=='undefined'?MonthImport.itemUnit(x):x.unit)||'').trim().replace(/^m2$/i,'m²').replace(/^(m dài|mét dài)$/i,'md');unit=scrollTrimUnit(x,unit);if(!unit)return '–';const suffix=digits!==2&&unit.toLocaleLowerCase('vi')==='cái'?'':' '+unit;const measured=['m²','md'].includes(unit),raw=item?x.quantity:measured?x.basisQuantity:(x.quantity??x.basisQuantity),empty=raw==null||typeof raw==='string'&&!raw.trim();if(empty)return '1'+suffix;if(typeof raw==='boolean'||!Number.isFinite(Number(raw)))return '–';return new Intl.NumberFormat('vi-VN',{maximumFractionDigits:digits,minimumFractionDigits:digits===2&&!Number.isInteger(Number(raw))?2:0}).format(Number(raw))+suffix;}
 function reportDisplayPrice(x){return x.unitPrice==null||String(x.unitPrice).trim()===''||!Number.isFinite(Number(x.unitPrice))?'–':money(x.unitPrice);}
 function reportNegative(amount){return '−'+money(Math.abs(amount));}
 function reportSummary(d){return [[d.openOnly?'Tổng tiền các đơn còn nợ':'Tổng giá trị đơn hàng',money(d.gross)],[d.openOnly?'Tổng tiền đã thanh toán':'Tổng đã thanh toán',d.openOnly&&!d.received?money(0):reportNegative(d.received)],['CÒN PHẢI THANH TOÁN',money(d.remaining)]];}
