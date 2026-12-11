@@ -51,7 +51,7 @@ body[data-theme="charcoal"] .q-actions{background:#171717;color:var(--q-text);bo
 .q-receive-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .q-receive-heading h2{margin:0}
 .q-receive-heading #sketchManualOpen{flex:none;min-height:38px;font-size:12px;white-space:nowrap}
-.q-sketch-notice{position:relative;margin:0 0 10px;padding:10px 42px 10px 12px;border:1px solid #b8d5e4;border-left:3px solid #23769a;border-radius:10px;background:#eef7fb;color:#163c54;overflow-wrap:anywhere}
+.q-sketch-notice{position:fixed;z-index:90;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:min(calc(100% - 16px),430px);margin:0;padding:10px 42px 10px 12px;box-shadow:0 8px 28px #132c3c3b;border:1px solid #b8d5e4;border-left:3px solid #23769a;border-radius:10px;background:#eef7fb;color:#163c54;overflow-wrap:anywhere}
 .q-sketch-notice[hidden],#sketchChoices[hidden],#sketchDismiss[hidden]{display:none!important}
 .q-sketch-notice[data-kind="pending"]{padding-right:12px}
 .q-sketch-notice[data-kind="error"]{border-left-color:#b34045}
@@ -73,7 +73,7 @@ body[data-theme="charcoal"] #sketchPasteError:not(:empty){color:var(--q-red)}
 <aside class="q-sketch-notice" id="sketchNotice" hidden aria-labelledby="sketchTitle">
 <div role="status" aria-atomic="true"><h2 id="sketchTitle">Báo giá từ ChatGPT</h2><p id="sketchStatus"></p></div>
 <button type="button" class="secondary" id="sketchDismiss" aria-label="Đóng thông báo nhận báo giá">×</button>
-<div hidden id="sketchChoices"><button type="button" class="sm" id="sketchApply">Mở báo giá nháp</button><button type="button" class="secondary sm" id="sketchCancel">Giữ bản đang nhập</button></div>
+<div hidden id="sketchChoices"><button type="button" class="sm" id="sketchApply">Nhập báo giá</button><button type="button" class="secondary sm" id="sketchCancel">Bỏ qua</button></div>
 </aside>
 <section class="panel q-customer"><div class="q-receive-heading"><h2>Thông tin báo giá</h2><button type="button" class="secondary sm" id="sketchManualOpen" aria-label="Dán báo giá từ ChatGPT">Dán báo giá</button></div><div><label for="customer">Khách hàng</label><input id="customer" placeholder="Tên khách hàng"></div><div style="margin-top:7px"><label for="bundleName">Tên bộ (tùy chọn)</label><input id="bundleName" maxlength="180" placeholder="VD: Phòng thờ tầng 2"></div><details class="q-options"><summary>Thông tin khác: SĐT, ngày, mã và logo</summary><div class="logo-controls"><label for="logoFile">Logo trên báo giá (tùy chọn)</label><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" class="secondary sm" onclick="removeLogo()">Bỏ logo</button><span class="hint" id="logoStatus">Chưa chọn logo</span></div><div class="grid"><div><label for="phone">Số điện thoại</label><input inputmode="tel" id="phone" placeholder="Số điện thoại"></div><div><label for="date">Ngày báo giá</label><input type="date" id="date"></div><div><label for="code">Mã báo giá (tùy chọn)</label><input id="code" placeholder="BG-001"></div></div></details></section>
 <section class="panel"><div class="itembar"><h2>Hạng mục và đơn giá</h2><span class="count" id="itemcount">0 mục</span><button class="secondary" onclick="collapseAll()">Thu gọn</button><button type="button" onclick="addItem()">+ Hạng mục</button></div><div id="items"></div><button class="secondary q-add-more" type="button" onclick="addItem()">+ Hạng mục</button></section>

@@ -1,9 +1,11 @@
 'use strict';
-// Runs after the editor restores its saved draft; display changes only.
+// Runs after the editor restores its saved draft; wait for explicit import before replacing it.
 (function(){
  const api=window.TGSketchQuote,id=k=>document.getElementById(k),banner=id('sketchNotice'),title=id('sketchTitle'),status=id('sketchStatus'),input=id('sketchPaste'),choices=id('sketchChoices'),dismiss=id('sketchDismiss'),manual=id('sketchManual'),pasteError=id('sketchPasteError');
  if(!api||!banner||!manual)return;
+ const pendingKey='tg-quote-incoming-chat-v1';
  let pending=null;
+ const remember=d=>{pending=d;try{if(d)sessionStorage.setItem(pendingKey,JSON.stringify(d));else sessionStorage.removeItem(pendingKey);}catch{}};
  const note=()=>id('note').defaultValue;
  function dirty(prev){
   return ['customer','phone','bundleName','code'].some(k=>String(prev[k]||'').trim())||
@@ -16,27 +18,28 @@
   choices.hidden=kind!=='pending';dismiss.hidden=kind==='pending';
   title.textContent=heading;status.textContent=message;
  }
- function noticeInView(){if(banner.getBoundingClientRect().top<0)banner.scrollIntoView({block:'start'});}
  function openDraft(d){
   const prepared=api.draftItems(d);
   restore({...state(),items:prepared,bundleName:d.b,customer:'',phone:'',code:'',date:todayLocal(),discount:'0',shipping:'0',vat:'0',note:note()});
   expandedId=prepared[0]?.id??null;
   drawItems();update();renderPreview();
-  pending=null;input.value='';
+  remember(null);input.value='';
   notify('success','Đã nhận báo giá từ ChatGPT',prepared.length+' hạng mục trong bản nháp. Chưa gửi Công Nợ.');
  }
  function present(d){
-  if(!dirty(state())){openDraft(d);return;}
-  pending=d;
-  notify('pending','Có báo giá từ ChatGPT',d.b+' · '+d.i.length+' hạng mục. Lưu bản đang nhập nếu cần trước khi mở bản mới.');
+  remember(d);
+  const hasDraft=dirty(state());
+  id('sketchCancel').textContent=hasDraft?'Giữ bản đang nhập':'Bỏ qua';
+  notify('pending','Có báo giá từ ChatGPT',d.b+' · '+d.i.length+' hạng mục.'+(hasDraft?' Có bản đang nhập. Lưu bản đó nếu cần.':''));
  }
  function receive(){
   const fragment=location.hash;
-  if(!fragment.startsWith(api.prefix))return;
+  if(!fragment.startsWith(api.prefix))return false;
   try{history.replaceState(history.state,'',location.pathname+location.search);}catch{}
   if(manual.open)manual.close();
-  try{present(api.decode(fragment));noticeInView();}
-  catch(e){pending=null;notify('error','Chưa nhận được báo giá',e.message+' Bản đang nhập không đổi.');noticeInView();}
+  try{present(api.decode(fragment));}
+  catch(e){remember(null);notify('error','Chưa nhận được báo giá',e.message+' Bản đang nhập không đổi.');}
+  return true;
  }
  id('sketchManualOpen').addEventListener('click',()=>{
   pasteError.textContent='';
@@ -54,11 +57,14 @@
     if(at<0)throw Error('Không tìm thấy dữ liệu báo giá trong liên kết.');
     data=api.decode(raw.slice(at));
    }
-   present(data);manual.close();input.value='';noticeInView();
+   present(data);manual.close();input.value='';
   }catch(e){pasteError.textContent=(e instanceof SyntaxError?'Dữ liệu dán vào không đọc được.':e.message)+' Bản đang nhập không đổi.';}
  });
  id('sketchApply').addEventListener('click',()=>{if(pending){openDraft(pending);dismiss.focus();}});
- id('sketchCancel').addEventListener('click',()=>{pending=null;choices.hidden=true;banner.hidden=true;id('bundleName').focus({preventScroll:true});});
- dismiss.addEventListener('click',()=>{banner.hidden=true;id('bundleName').focus({preventScroll:true});});
- receive();window.addEventListener('hashchange',receive);
+ id('sketchCancel').addEventListener('click',()=>{remember(null);choices.hidden=true;banner.hidden=true;id('sketchManualOpen').focus({preventScroll:true});});
+ dismiss.addEventListener('click',()=>{banner.hidden=true;id('sketchManualOpen').focus({preventScroll:true});});
+ if(!receive()){
+  try{const saved=sessionStorage.getItem(pendingKey);if(saved)present(api.normalize(JSON.parse(saved)));}catch{remember(null);}
+ }
+ window.addEventListener('hashchange',receive);
 })();
