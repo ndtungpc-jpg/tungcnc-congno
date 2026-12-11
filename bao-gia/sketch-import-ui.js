@@ -1,55 +1,64 @@
 'use strict';
-// Runs after the regular editor finishes restoring its local draft.
+// Runs after the editor restores its saved draft; display changes only.
 (function(){
- const api=window.TGSketchQuote,panel=document.getElementById('sketchPanel'),status=document.getElementById('sketchStatus'),input=document.getElementById('sketchPaste'),choices=document.getElementById('sketchChoices');
- if(!api||!panel)return;
+ const api=window.TGSketchQuote,id=k=>document.getElementById(k),banner=id('sketchNotice'),title=id('sketchTitle'),status=id('sketchStatus'),input=id('sketchPaste'),choices=id('sketchChoices'),dismiss=id('sketchDismiss'),manual=id('sketchManual'),pasteError=id('sketchPasteError');
+ if(!api||!banner||!manual)return;
  let pending=null;
- const note=()=>document.getElementById('note').defaultValue;
+ const note=()=>id('note').defaultValue;
  function dirty(prev){
   return ['customer','phone','bundleName','code'].some(k=>String(prev[k]||'').trim())||
     String(prev.note||'').trim()!==note().trim()||
     ['discount','shipping','vat'].some(k=>Number(prev[k])>0)||
     prev.items.length>1||prev.items.some(x=>x.name||x.price!==''&&x.price!=null||x.core||x.finish||x.type!=='m2'||x.sizes.length!==1||x.sizes.some(z=>z.w||z.h||z.desc||Number(z.qty)!==1));
  }
+ function notify(kind,heading,message){
+  banner.dataset.kind=kind;banner.hidden=false;
+  choices.hidden=kind!=='pending';dismiss.hidden=kind==='pending';
+  title.textContent=heading;status.textContent=message;
+ }
+ function noticeInView(){if(banner.getBoundingClientRect().top<0)banner.scrollIntoView({block:'start'});}
  function openDraft(d){
   const prepared=api.draftItems(d);
-  // Preserve output settings and all saved quotes; a new draft must not carry an old customer or fees.
   restore({...state(),items:prepared,bundleName:d.b,customer:'',phone:'',code:'',date:todayLocal(),discount:'0',shipping:'0',vat:'0',note:note()});
   expandedId=prepared[0]?.id??null;
   drawItems();update();renderPreview();
-  pending=null;choices.hidden=true;input.value='';
-  status.textContent='Đã mở '+prepared.length+' hạng mục từ ChatGPT. Đây là bản nháp, chưa gửi Công Nợ.';
+  pending=null;input.value='';
+  notify('success','Đã nhận báo giá từ ChatGPT',prepared.length+' hạng mục trong bản nháp. Chưa gửi Công Nợ.');
  }
- function present(data){
-  panel.open=true;pending=null;choices.hidden=true;
-  try{
-   const d=api.normalize(data);
-   if(dirty(state())){
-    pending=d;choices.hidden=false;
-    status.textContent='Có bản đang nhập. Lưu bản đó nếu cần, rồi bấm Mở báo giá nháp để thay nội dung bằng '+d.i.length+' hạng mục của '+d.b+'.';
-   }else openDraft(d);
-  }catch(e){status.textContent=e.message+' Bản đang nhập không đổi.';}
+ function present(d){
+  if(!dirty(state())){openDraft(d);return;}
+  pending=d;
+  notify('pending','Có báo giá từ ChatGPT',d.b+' · '+d.i.length+' hạng mục. Lưu bản đang nhập nếu cần trước khi mở bản mới.');
  }
  function receive(){
   const fragment=location.hash;
   if(!fragment.startsWith(api.prefix))return;
-  // Erase the payload from the address without navigating. Reload won't re-import.
   try{history.replaceState(history.state,'',location.pathname+location.search);}catch{}
-  try{present(api.decode(fragment));}catch(e){pending=null;choices.hidden=true;panel.open=true;status.textContent=e.message+' Bản đang nhập không đổi.';}
+  if(manual.open)manual.close();
+  try{present(api.decode(fragment));noticeInView();}
+  catch(e){pending=null;notify('error','Chưa nhận được báo giá',e.message+' Bản đang nhập không đổi.');noticeInView();}
  }
- document.getElementById('sketchRead').addEventListener('click',()=>{
-  pending=null;choices.hidden=true;
+ id('sketchManualOpen').addEventListener('click',()=>{
+  pasteError.textContent='';
+  if(!manual.open)manual.showModal();
+ });
+ id('sketchManualClose').addEventListener('click',()=>manual.close());
+ id('sketchRead').addEventListener('click',()=>{
+  pasteError.textContent='';
   try{
    const raw=input.value.trim();
-   if(raw.startsWith('{')){present(JSON.parse(raw));return;}
-   const at=raw.indexOf(api.prefix);
-   if(at<0)throw Error('Không tìm thấy dữ liệu báo giá trong liên kết.');
-   present(api.decode(raw.slice(at)));
-  }catch(e){status.textContent=e.message+' Bản đang nhập không đổi.';}
+   let data;
+   if(raw.startsWith('{'))data=api.normalize(JSON.parse(raw));
+   else{
+    const at=raw.indexOf(api.prefix);
+    if(at<0)throw Error('Không tìm thấy dữ liệu báo giá trong liên kết.');
+    data=api.decode(raw.slice(at));
+   }
+   present(data);manual.close();input.value='';noticeInView();
+  }catch(e){pasteError.textContent=(e instanceof SyntaxError?'Dữ liệu dán vào không đọc được.':e.message)+' Bản đang nhập không đổi.';}
  });
- document.getElementById('sketchApply').addEventListener('click',()=>{if(pending)openDraft(pending);});
- document.getElementById('sketchCancel').addEventListener('click',()=>{
-  pending=null;choices.hidden=true;input.value='';status.textContent='Đã giữ nguyên báo giá đang nhập.';
- });
+ id('sketchApply').addEventListener('click',()=>{if(pending){openDraft(pending);dismiss.focus();}});
+ id('sketchCancel').addEventListener('click',()=>{pending=null;choices.hidden=true;banner.hidden=true;id('bundleName').focus({preventScroll:true});});
+ dismiss.addEventListener('click',()=>{banner.hidden=true;id('bundleName').focus({preventScroll:true});});
  receive();window.addEventListener('hashchange',receive);
 })();
