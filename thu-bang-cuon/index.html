@@ -1,0 +1,20 @@
+<!doctype html><html lang="vi"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src blob:; font-src 'self'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Bản thử Bảng cuộn</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f5;font:16px system-ui,sans-serif;color:#202725;margin:0}main{width:min(940px,100%);margin:auto;padding:18px}h1{margin:.35em 0}small,p{color:#465750}label{display:block;font-weight:650;margin:14px 0 5px}select,button{font:inherit;padding:.62em;border:1px solid #8a9d96;border-radius:8px;background:#fff;color:inherit;max-width:100%}select{width:100%}button{cursor:pointer}a{color:#12574a}figure{margin:16px 0;background:#fff;border:1px solid #d7deda;border-radius:8px;padding:8px}img{display:block;width:100%;height:auto}figcaption{padding:8px}#mode{font-weight:bold;color:#176051}
+</style>
+<main>
+<a href="/">← Về Công Nợ</a>
+<h1>Bản thử Bảng cuộn</h1>
+<p id="mode">Đang đọc sổ trên thiết bị…</p>
+<p>Chỉ dùng bản sao trong bộ nhớ trang này. Không tải dữ liệu lên mạng, không đồng bộ, không sửa sổ chính.</p>
+<label for="customer">Khách hàng</label>
+<select id="customer" disabled></select>
+<p><button id="refresh" type="button">Lấy lại dữ liệu trên thiết bị</button></p>
+<p id="status" role="status"></p><section id="images" aria-label="Ảnh Bảng cuộn"></section>
+</main>
+<script defer src="./model.js"></script><script defer src="./preview.js"></script>
+</html>
