@@ -1,0 +1,9 @@
+# Legacy freeze and backup: clone rehearsal only
+
+This check adopts the current legacy schema names and existing owner-only initialization triggers in a local SQLite clone. **Do not execute either SQL or test against the hosted ledger.** Run the local test with Node 24: `node sync/experiments/indexed-staged/legacy-freeze-clone-test.cjs`.
+
+The clone must pin an unchanged cursor and last receipt before blocking writes to the old state and receipt tables. It rejects stale heads and receipt replacements. An independent read-only backup has to match the frozen bytes while modified receipt data must fail verification. The shadow must match the archived record/tombstone count and both independent page reads must hash to the frozen ledger. Before activation, the rehearsal can cancel and reopen the original ledger. After activation (even before the first indexed receipt) reopening legacy is deliberately prohibited in this clone; failure enters read-only recovery. The companion `cutover-recovery-test.cjs` separately verifies checkpoint plus receipt replay after an indexed write.
+
+The clone does not prove that the live Worker, D1 trigger installation, Cloud archive storage or PC/S24 are ready. It does not authorize actual transition. A real deployment still needs an independently restorable protected archive, a verified caller routing/freeze plan, actual Access session and device tests, and separate owner approval. There are no current test credentials in these files.
+
+Cloudflare Pages documents that a project-wide Preview Access switch applies to the project's preview deployments, not just the candidate branch. Do not turn it on as a shortcut here: other previews share the live project. Use a scoped owner-only test application with an isolated synthetic ledger. Verify the exact host's login, correct audience and deny policy before opening that URL to the owner; leave the Production Pages project, Worker and policy unchanged.
