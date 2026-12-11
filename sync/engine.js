@@ -84,7 +84,7 @@ class SyncEngine{
     if(!r.missing_version)versions[k]=r.v;
     if(r.body!==null){const value=JSON.parse(r.body);if(C.rid(value)!==r.id)throw Error('Sai mã bản ghi snapshot');(data[r.kind]??=[]).push(value);}
    }
-   if(p.next===null&&!p.rows.length){const snapshot={sequence:first.sequence,data,versions};C.validate(snapshot.data);return snapshot;}
+   if(p.next===null&&!p.rows.length){const snapshot={sequence:first.sequence,data,versions,...(first.environment?{environment:first.environment}:{})};C.validate(snapshot.data);return snapshot;}
    if(!p.rows.length||p.next!==after)throw Error('Mốc trang snapshot không liên tục');
   }
   throw Error('Snapshot vượt giới hạn kiểm tra; giữ nguyên dữ liệu');

@@ -1,8 +1,9 @@
 // Candidate preview-only proxy. No production routing and no implicit activation.
 export const HOST='test-monthly-excel-sync-rehe.tungcnc-congno.pages.dev';
 const PATH=/^\/api\/sync\/staged\/(status|part|commit|pull|read-part|snapshot-start|snapshot-page)$/;
-const COMPAT=new Map([['/api/device','GET'],['/api/sync/pull','GET'],['/api/sync/snapshot','GET'],['/api/sync/status','GET'],['/api/sync/push','POST']]);
-const METHODS={status:'GET',part:'POST',commit:'POST',pull:'GET','read-part':'GET','snapshot-start':'GET','snapshot-page':'GET'};
+export const COMPAT=new Map([['/api/access/session','GET'],['/api/devices/register','POST'],['/api/access/authorize','POST'],['/api/access/presence','POST'],['/api/access/devices','GET'],['/api/access/rename','POST'],['/api/access/revoke','POST'],['/api/device','GET'],['/api/sync/pull','GET'],['/api/sync/snapshot','GET'],['/api/sync/status','GET'],['/api/sync/push','POST']]);
+export const METHODS={status:'GET',part:'POST',commit:'POST',pull:'GET','read-part':'GET','snapshot-start':'GET','snapshot-page':'GET'};
+export function previewMethod(path){const match=PATH.exec(path);return match?METHODS[match[1]]:COMPAT.get(path);}
 export async function route({request,env,fetcher=fetch}){
  const u=new URL(request.url),match=PATH.exec(u.pathname),base={'Content-Type':'application/json','Cache-Control':'no-store','Vary':'Cookie'};
  const fail=(error,status)=>new Response(JSON.stringify({error}),{status,headers:base});

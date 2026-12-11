@@ -40,8 +40,7 @@ function sql(s){let block='',trigger=false;const out=[];for(const l of s.split(/
    if(!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end('Not found');}
    let data=fs.readFileSync(f);
    if(p==='/sw.js'&&updated)data=Buffer.from(data.toString().replace(/const CACHE='([^']+)'/,"const CACHE='$1-browser-upgrade-fixture'"));
-   if(p==='/sync/device-preview-config.js')data=Buffer.from(data.toString()+"\nwindow.TG_DEVICE_PAIRING_API="+JSON.stringify(api)+";window.TG_ACCESS_MODE=true;window.tgAccessFetch=(url,o)=>{const u=new URL(url);return fetch(u.pathname+u.search,{...o,credentials:'same-origin'});};\n");
-   if(p==='/sync/client.js'&&updated)data=Buffer.from(data.toString().replace('retryBackoff:true','retryBackoff:true,indexedRehearsal:true'));
+   if(p==='/sync/device-preview-config.js')data=Buffer.from(data.toString()+"\nwindow.TG_DEVICE_PAIRING_API="+JSON.stringify(api)+";window.TG_INDEXED_REHEARSAL_CLIENT="+JSON.stringify(updated)+";window.TG_ACCESS_MODE=true;window.tgAccessFetch=(url,o)=>{const u=new URL(url);return fetch(u.pathname+u.search,{...o,credentials:'same-origin'});};\n");
    res.writeHead(200,{'Cache-Control':'no-store','Content-Type':types[path.extname(f)]||'application/octet-stream'});res.end(data);
   }catch(e){res.writeHead(500);res.end(String(e));}
  });

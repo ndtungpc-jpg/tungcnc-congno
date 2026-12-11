@@ -1,0 +1,22 @@
+// Exact-origin Access wrapper for the isolated synthetic rehearsal DB only.
+// No fallback to the production binding, legacy runtime or initial upload.
+import {HOST,previewMethod} from './preview-proxy.mjs';
+import {verifyAccess} from '../../access-verify.js';
+import runtime from './runtime-entry.mjs';
+const origin='https://'+HOST;
+const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
+const reply=(msg,status)=>new Response(JSON.stringify(msg),{status,headers});
+const ledgerIdentity={environment:'indexed-rehearsal',worker:'tungcnc-sync-ex261209-rehearsal',ledger:'synthetic-isolated'};
+export default {async fetch(request,env){
+ const path=new URL(request.url).pathname,method=previewMethod(path);
+ if(request.headers.get('Origin')!==origin)return reply({error:'Chỉ dành cho địa chỉ bản thử'},403);
+ if(!method||method!==request.method)return reply({error:'Thao tác không được hỗ trợ'},404);
+ if(env.INDEXED_REHEARSAL_ENABLED!=='true'||!env.INDEXED_REHEARSAL_DB)return reply({error:'Chưa nối sổ thử riêng'},503);
+ let identity;
+ try{identity=await verifyAccess(request,env);}catch{return reply({error:'Cần phiên xác minh riêng của bản thử'},401);}
+ if(path==='/api/access/session')return reply({verified:true,email:identity.email,expiresAt:identity.expiresAt},200);
+ const response=await runtime.fetch(request,{DB:env.INDEXED_REHEARSAL_DB,PAIRING_ORIGIN:origin,TG_INDEXED_REHEARSAL:'true',TG_SWITCH_REHEARSAL:'true',ACCESS_AUTH_MODE:'true',ACCESS_IDENTITY:identity,PUBLIC_INITIAL_BOOTSTRAP:'disabled'});
+ if(path!=='/api/sync/staged/snapshot-start'||!response.ok)return response;
+ const value=await response.json();
+ return reply({...value,environment:ledgerIdentity},200);
+}};

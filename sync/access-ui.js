@@ -80,7 +80,7 @@ root.completeDeviceReview=async function(){
   const {engine,store}=ctx();closeModal(true);reviewProgress(2,'Đang gửi và nhận dữ liệu…');await engine.tick();reviewProgress(3,'Đang kiểm tra số lượng và công nợ hai phía…');
   const r=await store.read(),receipt=r.meta.reviewReceipt;if(!receipt?.hash)throw Error('Chưa có biên nhận đối chiếu để kiểm tra.');
   if(r.meta.error||r.meta.conflict||r.meta.outbox.length)throw Error('Chưa đồng bộ xong. Bản sao lưu và hàng đợi vẫn được giữ.');
-  const remote=await engine.call(r.meta,'/api/sync/snapshot');RS.environment(remote);TGSyncCore.validate(remote.data);
+  const remote=await engine.snapshot(r.meta);RS.environment(remote);TGSyncCore.validate(remote.data);
   const localHash=await RS.recordHash(r.main),remoteHash=await RS.recordHash(remote.data),localSummary=TGSyncCore.summary(r.main),remoteSummary=TGSyncCore.summary(remote.data);
   const pass=localHash===receipt.hash&&remoteHash===receipt.hash&&TGSyncCore.same(localSummary,receipt.summary)&&TGSyncCore.same(remoteSummary,receipt.summary);
   document.getElementById('tgReviewProgress')?.remove();modal('Kết quả đối chiếu',`<p role="status"><b>${pass?'PASS · Số lượng, công nợ và nội dung từng bản ghi khớp hai phía.':'Chưa khớp kết quả dự kiến. Dừng để đối chiếu; không tự ghi đè.'}</b></p><progress max="4" value="4" aria-label="Tiến trình đồng bộ"></progress><h3>Dự kiến sau lựa chọn</h3>${summary(receipt.summary)}<div class="review-totals"><article><h3>Thiết bị này</h3>${summary(localSummary)}</article><article><h3>${cloudLabel}</h3>${summary(remoteSummary)}</article></div><button class="btn" onclick="closeModal(true)">Đóng</button>`);
