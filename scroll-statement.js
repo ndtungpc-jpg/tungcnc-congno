@@ -47,7 +47,7 @@ function scrollCycle(d,src=state){
   if(!rows.length)return [];
   if(rows.length!==g.rows.length)throw Error('Không thể tách khoản thu chung mà vẫn khớp số tiền.');
   const info=paymentDateInfo(rows[0]),k=String(rows[0].method||'').normalize('NFC').trim().toLocaleLowerCase('vi');
-  return [{key:g.key,day:info.day,rank:info.rank,label:info.day?info.day.split('-').reverse().join('/'):info.label,method:k==='chuyển khoản'?'Khách chuyển khoản':k==='tiền mặt'?'Khách thanh toán tiền mặt':'Khách thanh toán',amount:sum(rows)}];
+  return [{key:g.key,day:info.day,rank:info.rank,label:info.day?info.day.split('-').reverse().join('/'):info.label,supplement:rows.every(p=>p.debtCheckpointDay===info.day)&&!!info.day,method:rows.every(p=>p.debtCheckpointDay===info.day)&&!!info.day?'Tổng thu bổ sung':k==='chuyển khoản'?'Khách chuyển khoản':k==='tiền mặt'?'Khách thanh toán tiền mặt':'Khách thanh toán',amount:sum(rows)}];
  });
  const gross=sum(orders),received=sum(payments);
  if(!near(gross-received,d.remaining)||!near(sum(receipts),received))throw Error('Số liệu không khớp. Chưa xuất bảng.');
@@ -65,9 +65,10 @@ function scrollCutoffProjection(d,cutoff){
  const receipts=d.receipts.filter(r=>!atOrBefore(r.day));
  const before=total(oldOrders)-total(oldReceipts),received=total(receipts),gross=total(orders)+before;
  const transferred=total(oldReceipts.filter(r=>r.day===cutoff&&r.method==='Khách chuyển khoản'));
- const paid=total(oldReceipts.filter(r=>r.day===cutoff))-transferred;
+ const supplement=total(oldReceipts.filter(r=>r.day===cutoff&&r.supplement));
+ const paid=total(oldReceipts.filter(r=>r.day===cutoff))-transferred-supplement;
  if(Math.abs(gross-received-d.remaining)>1e-6+8*Number.EPSILON*Math.max(Math.abs(gross),received))throw Error('Số liệu sau khi gộp không khớp. Chưa xuất bảng.');
- return {...d,orders,receipts,gross,received,carry:{cutoff,before,transferred,paid,ordersTotal:total(orders),unknown:orders.some(o=>!reportDay(o.created))||receipts.some(r=>!r.day)}};
+ return {...d,orders,receipts,gross,received,carry:{cutoff,before,transferred,paid,supplement,ordersTotal:total(orders),unknown:orders.some(o=>!reportDay(o.created))||receipts.some(r=>!r.day)}};
 }
 function scrollStatementModel(d,src=state,cutoff=""){
  const cycle=scrollCycle(d,src),projected=cutoff?scrollCutoffProjection(cycle,cutoff):cycle;
@@ -111,11 +112,11 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
   page.used+=needed;page.blocks.push(rows);page.orderRows+=count;
  }
  if(model.d.carry){
-  const {cutoff,before,transferred,paid}=model.d.carry;
+  const {cutoff,before,transferred,paid,supplement}=model.d.carry;
   // Abbreviate only exact millions with at most two decimal digits. The amount column stays unchanged.
   const shortCash=n=>Number.isSafeInteger(n)&&n>=1000000&&n%10000===0
    ?new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(n/1000000)+'tr':model.cash(n);
-  const parts=[transferred>0?'Chuyển khoản '+shortCash(transferred):'',paid>0?'Thanh toán '+shortCash(paid):''].filter(Boolean);
+  const parts=[transferred>0?'Chuyển khoản '+shortCash(transferred):'',paid>0?'Thanh toán '+shortCash(paid):'',supplement>0?'Thu bổ sung '+shortCash(supplement):''].filter(Boolean);
   const result=before>0?'Còn nợ':before<0?'Còn dư':'Hết nợ cũ';
   const label=parts.length?parts.join(' + ')+' · '+result:(before>0?'Nợ chuyển sang':before<0?'Dư chuyển sang':result);
   push([row('carry',cutoff,[model.dateLines(cutoff),wrap(label,tableW(1),body,true),[],[model.cash(before)]],true)]);
