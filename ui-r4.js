@@ -11,32 +11,35 @@ const qpMethods=['Chuyển khoản','Tiền mặt','Khác'];
 const qpMoney=amount=>new Intl.NumberFormat('vi-VN',{maximumFractionDigits:8}).format(amount)+'đ';
 function qpOrder(id){const o=order(id),p=o&&partner(o.partnerId),amount=o?balance(o):0;return p?.type==='customer'&&p.id===qpCustomer()&&!o.cancelled&&Number.isFinite(amount)&&amount>0?{id:o.id,owner:o.partnerId,code:o.code||'',title:o.title||'Đơn hàng',customer:p.name,amount}:null;}
 function qpReset(){qpMode=false;qpOwner=null;qpSelected.clear();qpReview=null;}
-function qpTools(rows){
- if(!qpMode)return rows.some(r=>qpOrder(r.id))?'<div class="qp-launch"><button type="button" class="btn" onclick="uiQPStart()">Chọn đơn đã thanh toán</button></div>':'';
- const visible=new Set(rows.map(r=>r.id)),outside=[...qpSelected].filter(id=>!visible.has(id)).length,total=[...qpSelected].reduce((sum,id)=>sum+(qpOrder(id)?.amount||0),0);
- return `<div class="qp-tools"><div class="qp-summary" role="status"><strong>${qpSelected.size} đơn · ${qpMoney(total)}</strong>${outside?` <small>(${outside} đơn ngoài bộ lọc)</small>`:''}</div><div class="actions"><button type="button" class="btn" onclick="uiQPCancel()">Bỏ chọn</button><button type="button" class="btn primary" ${qpSelected.size?'':'disabled'} onclick="uiQPReview()">Xem lại</button></div></div>`;
+function qpTools(){
+ if(!qpMode)return '';
+ const picks=[...qpSelected].map(qpOrder).filter(Boolean),total=picks.reduce((sum,r)=>sum+r.amount,0);
+ return `<div class="qp-tools"><div class="qp-summary" role="status"><strong>${picks.length?picks.length+' đơn · '+qpMoney(total):'Chưa chọn đơn'}</strong></div><button type="button" class="btn primary" ${picks.length?'':'disabled'} onclick="uiQPReview()">Tiếp</button></div>`;
 }
-function qpRow(r,html){
+function qpRow(r,html,summary){
  if(!qpMode||qpOwner!==qpCustomer())return html;
  const eligible=qpOrder(r.id);
- return `<div class="qp-row">${eligible?`<label class="qp-check"><input type="checkbox" data-qp-order="${esc(r.id)}" aria-label="${esc('Chọn '+(eligible.code||eligible.title))}" ${qpSelected.has(r.id)?'checked':''} onchange="uiQPChange(this)"></label>`:'<span class="qp-check" aria-hidden="true"></span>'}${html}</div>`;
+ if(!eligible)return '';
+ return `<label class="qp-row customer-order-card"><input type="checkbox" data-qp-order="${esc(r.id)}" aria-label="${esc('Chọn '+eligible.title)}" ${qpSelected.has(r.id)?'checked':''} onchange="uiQPChange(this)">${summary}</label>`;
 }
-root.uiQPCustomerTools=(pid,rows)=>qpCustomer()===pid?qpTools(rows):'';
-root.uiQPCustomerCard=(pid,o,html)=>qpCustomer()===pid?qpRow(o,html):html;
+root.uiQPActive=pid=>qpMode&&qpOwner===pid&&qpCustomer()===pid;
+root.uiQPLeave=pid=>{if(root.uiQPActive(pid))qpReset();};
+root.uiQPCustomerTools=pid=>qpCustomer()===pid?qpTools():'';
+root.uiQPCustomerCard=(pid,o,html,summary)=>qpCustomer()===pid?qpRow(o,html,summary):html;
 root.uiQPStart=()=>{const pid=qpCustomer();if(!pid||saving||!ready)return;qpOwner=pid;qpMode=true;render();};
 root.uiQPCancel=()=>{qpReset();render();};
 root.uiQPChange=input=>{
  const oid=input.dataset.qpOrder;if(!qpMode||qpOwner!==qpCustomer()||!qpOrder(oid))return;
  if(input.checked)qpSelected.add(oid);else qpSelected.delete(oid);
  const toolbar=document.querySelector('.qp-tools');
- if(toolbar)toolbar.outerHTML=qpTools([...document.querySelectorAll('[data-qp-order]')].map(el=>({id:el.dataset.qpOrder})));
+ if(toolbar)toolbar.outerHTML=qpTools();
 };
 root.uiQPReview=()=>{
  if(!qpMode||qpOwner!==qpCustomer()||saving||!ready||!qpSelected.size)return;
  const rows=[...qpSelected].map(qpOrder);
  if(rows.some(r=>!r)){alert('Có đơn đã đổi trạng thái. Kiểm tra lại danh sách trước khi ghi sổ.');qpReset();render();return;}
  qpReview=rows;
- modal('Xác nhận các đơn đã thanh toán',`<form data-payment-entry onsubmit="uiQPConfirm(event)"><p>Chỉ ghi những khoản đã thực nhận. Mỗi đơn sẽ có một giao dịch bằng đúng số tiền còn thiếu.</p><ul class="qp-review-list">${rows.map(r=>`<li><span><b>${esc(r.customer)}</b> · ${esc(r.code?r.code+' · ':'')}${esc(r.title)}</span><strong>${qpMoney(r.amount)}</strong></li>`).join('')}</ul><p><b>Tổng ghi thu: ${qpMoney(rows.reduce((n,r)=>n+r.amount,0))}</b></p><div class="fields"><label class="field">Ngày nhận tiền thực tế<input type="date" name="date" required></label><label class="field">Hình thức<select name="method" required><option value="">Chọn hình thức</option>${qpMethods.map(m=>`<option>${m}</option>`).join('')}</select></label></div><p class="hint">Các đơn khác ngày hoặc hình thức thì ghi thành lượt riêng.</p><div class="foot"><button class="btn" type="button" onclick="closeModal()">Quay lại</button><button class="btn primary" type="submit">Xác nhận ghi thu</button></div></form>`);
+ modal('Xác nhận các đơn đã thanh toán',`<form data-payment-entry onsubmit="uiQPConfirm(event)"><p><b>${esc(rows[0].customer)}</b> · ${rows.length} đơn</p><ul class="qp-review-list">${rows.map(r=>`<li><span>${esc(r.title)}</span><strong>${qpMoney(r.amount)}</strong></li>`).join('')}</ul><p><b>Tổng ghi thu: ${qpMoney(rows.reduce((n,r)=>n+r.amount,0))}</b></p><div class="fields"><label class="field">Ngày nhận tiền thực tế<input type="date" name="date" required></label><label class="field">Hình thức<select name="method" required><option value="">Chọn hình thức</option>${qpMethods.map(m=>`<option>${m}</option>`).join('')}</select></label></div><p class="hint">Chỉ ghi khoản đã nhận. Khác ngày hoặc hình thức thì ghi riêng.</p><div class="foot"><button class="btn" type="button" onclick="closeModal()">Quay lại</button><button class="btn primary" type="submit">Xác nhận ghi thu</button></div></form>`);
 };
 root.uiQPConfirm=async event=>{
  event.preventDefault();if(qpChecking||saving||!ready||!qpMode||qpOwner!==qpCustomer()||!qpReview?.length)return;
