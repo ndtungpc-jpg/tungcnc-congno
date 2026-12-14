@@ -13,7 +13,7 @@ button.textbtn{background:none;color:var(--blue);border-color:transparent;min-he
 <style>
 .s-demo-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.s-demo-nav a{padding:8px 4px;display:grid;place-items:center;font-size:12px;line-height:1.15}.s-demo-nav a:hover{background:#273243}.s-demo-nav a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .f-search{display:grid;gap:5px;margin:0 0 10px}.f-searchbox{display:flex;align-items:center;gap:7px;background:#232b37;border:1px solid #56647b;border-radius:10px;padding:0 8px 0 12px;min-height:50px}.f-searchbox:focus-within{border-color:var(--gold)}.f-searchbox input{display:block;width:100%;min-width:0;background:none;color:var(--txt);border:0;padding:11px 0;font-size:16px;outline:none!important}.f-searchbox input::-webkit-search-cancel-button{display:none}.f-searchbox input::placeholder{color:#bbc4d5}.f-searchbox button{min-height:40px;flex:none;padding:4px 9px}.f-searchbox svg{width:19px;flex:none;color:var(--blue)}
-.f-tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;align-items:center;margin:8px 0 14px}.f-tools .btn{display:inline-flex;align-items:center;gap:6px}.f-sort{position:relative;display:flex;align-items:center;gap:6px;color:var(--blue);font-size:12px;margin-left:auto}.f-sort select{font:inherit;font-weight:750;background:#293344;color:var(--txt);border:1px solid #56647b;border-radius:8px;max-width:146px;min-height:44px;padding:0 7px}
+.f-tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;align-items:center;margin:8px 0 14px}.f-tools .btn{display:inline-flex;align-items:center;gap:6px}.f-tools .f-sort{margin-left:auto;min-height:44px;max-width:100%;font-size:12px;padding-inline:9px}.f-sort .f-badge{color:var(--txt)}.f-sort .f-chevron{font-size:13px;color:var(--blue)}.f-sort[aria-expanded="true"] .f-chevron{transform:rotate(180deg)}.f-sort-panel:not([hidden]){display:grid;gap:4px;margin:-6px 0 14px;padding:6px 8px;background:var(--p);border:1px solid var(--line);border-radius:11px}.f-sort-row{display:grid;grid-template-columns:minmax(0,78px) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:5px}.f-sort-row b{font-size:11px;color:var(--muted);line-height:1.25}.f-sort-row button{min-width:0;min-height:44px;padding:4px;background:#293344;color:var(--txt);border:1px solid #56647b;border-radius:7px;font-size:12px;line-height:1.2;white-space:normal}.f-sort-row button[aria-pressed="true"]{background:#423520;border-color:#b88a4a;color:var(--gold);font-weight:780}.f-sort-row button:focus-visible,.f-sort:focus-visible{outline:2px solid var(--gold);outline-offset:1px}@media(max-width:350px){.f-sort-row{grid-template-columns:minmax(0,59px) minmax(0,1fr) minmax(0,1fr)}.f-sort-row button{font-size:11px}}
 .f-badge{padding:3px 7px;font-size:11px;border-radius:5px;background:#303948;color:var(--blue);font-weight:700}.f-badge.gold{background:#423520;color:var(--gold)}.f-badge.green{background:#263a34;color:var(--lime)}.f-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.f-card-head h3{min-width:0;overflow-wrap:anywhere}.f-list{display:grid;gap:8px;margin-top:8px}.f-list .order{margin:0}.f-opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.f-opts .btn{min-height:44px}.f-found{font-variant-numeric:tabular-nums}.f-trash .card{margin-bottom:0}.f-trash .s-price{white-space:normal;text-align:right}.f-trash .s-pad{padding-left:0;padding-right:0}.f-trash .sub{overflow-wrap:anywhere}.f-trash .f-actions{display:flex;justify-content:flex-end;margin-top:9px}.f-trash h2{overflow-wrap:anywhere}.f-alert{color:var(--red)}.f-muted-pill{font-size:12px;color:var(--muted)}.f-trash-dialog .legend{grid-template-columns:1fr 1fr}.f-trash-dialog .legend strong{overflow-wrap:anywhere}
 </style>
 <style>
@@ -138,14 +138,22 @@ const fSortCmp=(key,a,b)=>{
  };
  return (cmp[key]??0)||name||String(a.id).localeCompare(String(b.id));
 };
-const fSortOptions=(customerMode,active)=>fSortGroups(customerMode).map(([label,list])=>'<optgroup label="'+label+'">'+list.map(([key,title])=>'<option value="'+key+'" '+(active===key?'selected':'')+'>'+title+'</option>').join('')+'</optgroup>').join('');
+const fSortLabel=(customerMode,active)=>fSortGroups(customerMode).flatMap(([,list])=>list).find(([key])=>key===active)[1];
+const fSortPanel=(customerMode,active)=>{
+ const labels=[['Thời gian',customerMode?'Gần nhất':'Mới nhất',customerMode?'Lâu nhất':'Cũ nhất'],['Tên khách','A–Z','Z–A'],['Giá trị đơn','Cao → thấp','Thấp → cao'],['Còn nợ','Cao → thấp','Thấp → cao']];
+ return '<section class="f-sort-panel" id="demo-sort-panel" aria-label="Tùy chọn sắp xếp" hidden>'+fSortGroups(customerMode).map(([group,list],i)=>'<div class="f-sort-row" role="group" aria-label="'+group+'"><b aria-hidden="true">'+labels[i][0]+'</b>'+list.map(([key,title],j)=>'<button type="button" data-action="list-sort-pick" data-id="'+key+'" aria-pressed="'+(active===key)+'" aria-label="'+title+'">'+(active===key?'✓ ':'')+labels[i][j+1]+'</button>').join('')+'</div>').join('')+'</section>';
+};
+function fSortOpen(open,returnFocus=false){
+ const panel=$('demo-sort-panel'),button=$('demo-sort-toggle');if(!panel||!button)return;
+ panel.hidden=!open;button.setAttribute('aria-expanded',String(open));if(returnFocus)button.focus({preventScroll:true});
+}
 
 function demoListPage(){
  const customerMode=route==='customers',opts=fLists[route], scoped=customerMode?'khách hàng':'đơn hàng';
  const fName=({all:'Tất cả',open:'Còn nợ',paid:customerMode?'Không còn nợ':'Đã thanh toán'})[opts.status];
  return head(customerMode?'Khách hàng':'Đơn hàng',customerMode?'Tìm hồ sơ và xem số còn phải thu':'Tìm theo khách, mã hoặc nội dung đơn')+
  '<label class="f-search"><span class="caps">Tìm '+scoped+'</span><span class="f-searchbox">'+fSvg+'<input type="search" id="demo-q" aria-label="Tìm '+scoped+'" autocomplete="off" placeholder="'+(customerMode?'Tên, số điện thoại hoặc mã đơn':'Mã đơn, tên khách hoặc nội dung')+'" value="'+esc(opts.q)+'"><button type="button" class="btn ghost" aria-label="Xóa từ khóa" id="demo-clear" data-action="list-clear" '+(opts.q?'':'hidden')+'>×</button></span></label>'+
- '<div class="f-tools"><button type="button" class="btn ghost" data-action="list-filter" aria-expanded="false">Lọc <span class="f-badge '+(opts.status==='all'?'':'gold')+'">'+(customerMode&&opts.rem!=='any'?fName+' · '+rpFilterNames[opts.rem]:fName)+'</span></button><label class="f-sort">Sắp xếp <select id="demo-sort" aria-label="Sắp xếp '+scoped+'">'+fSortOptions(customerMode,opts.sort)+'</select></label></div>'+
+ '<div class="f-tools"><button type="button" class="btn ghost" data-action="list-filter" aria-expanded="false">Lọc <span class="f-badge '+(opts.status==='all'?'':'gold')+'">'+(customerMode&&opts.rem!=='any'?fName+' · '+rpFilterNames[opts.rem]:fName)+'</span></button><button type="button" class="btn ghost f-sort" id="demo-sort-toggle" data-action="list-sort" aria-expanded="false" aria-controls="demo-sort-panel">Sắp xếp <span class="f-badge">'+fSortLabel(customerMode,opts.sort)+'</span><span class="f-chevron" aria-hidden="true">▾</span></button></div>'+fSortPanel(customerMode,opts.sort)+
  '<div class="sheet" id="demo-filters" hidden><p class="caps">Trạng thái</p><div class="f-opts">'+[['all','Tất cả'],['open','Còn nợ'],['paid',customerMode?'Không còn nợ':'Đã thanh toán']].map(([k,t])=>'<button class="btn '+(k===opts.status?'gold':'ghost')+'" type="button" aria-pressed="'+(k===opts.status)+'" data-action="list-status" data-id="'+k+'" >'+t+'</button>').join('')+'</div>'+(customerMode?rpFilter(opts):'')+'</div>'+
  '<div id="demo-results">'+demoListResults()+'</div><p class="footnote">Dữ liệu mẫu để thử thao tác. Không ghi vào sổ thật.</p>';
 }
@@ -174,8 +182,14 @@ function switchDemoClient(client){
 function demoListClick(a, button){
  const opts=fLists[route];
  if(a==='back-list'){go('customers');return true;}
+ if(a==='list-sort'){
+  const open=$('demo-sort-panel').hidden;
+  if(open){$('demo-filters').hidden=true;$('app').querySelector('[data-action=list-filter]').setAttribute('aria-expanded','false');}
+  fSortOpen(open);return true;
+ }
+ if(a==='list-sort-pick'){if(!opts)return true;opts.sort=button.dataset.id;render();fSortOpen(false,true);return true;}
  if(a==='list-filter'){
-  const box=$('demo-filters');box.hidden=!box.hidden;button.setAttribute('aria-expanded',String(!box.hidden));return true;
+  fSortOpen(false);const box=$('demo-filters');box.hidden=!box.hidden;button.setAttribute('aria-expanded',String(!box.hidden));return true;
  }
  if(a==='list-status'){opts.status=button.dataset.id;render();$('app').querySelector('[data-action=list-filter]').focus();return true;}
  if(a==='list-clear'){opts.q='';$('demo-q').value='';button.hidden=true;$('demo-results').innerHTML=demoListResults();$('demo-q').focus();return true;}
@@ -187,9 +201,13 @@ document.addEventListener('input',e=>{
  if(e.target.id!=='demo-q'||!fLists[route])return;
  fLists[route].q=e.target.value;$('demo-clear').hidden=!e.target.value;$('demo-results').innerHTML=demoListResults();
 });
-document.addEventListener('change',e=>{
- if(e.target.id!=='demo-sort'||!fLists[route])return;
- fLists[route].sort=e.target.value;$('demo-results').innerHTML=demoListResults();
+document.addEventListener('click',e=>{
+ const panel=$('demo-sort-panel'),button=$('demo-sort-toggle');
+ if(panel&&!panel.hidden&&!panel.contains(e.target)&&!button.contains(e.target))fSortOpen(false);
+});
+document.addEventListener('keydown',e=>{
+ const panel=$('demo-sort-panel');
+ if(e.key==='Escape'&&panel&&!panel.hidden){e.preventDefault();fSortOpen(false,true);}
 });
 
 function render(){
