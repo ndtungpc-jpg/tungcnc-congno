@@ -572,12 +572,29 @@ body.ui-r4 .r4-order-meta>.r4-order-customer{color:var(--link,#c4dafa);font-weig
 .tg-data h3{margin:15px 0 7px;font-size:15px}.tg-data-sync,.tg-data-card{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:11px;margin:9px 0}
 .tg-data-pair,.tg-data-metrics{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.tg-data-metrics{grid-template-columns:repeat(3,minmax(0,1fr));padding-top:9px}.tg-data-metrics div{padding-inline:5px;border-left:1px solid var(--border)}.tg-data-metrics strong,.tg-data-metrics small,.tg-data-tile b,.tg-data-tile small,.tg-data-card small{display:block}.tg-data-metrics small,.tg-data-card small{color:var(--muted);font-size:11px;margin-top:2px}
 .tg-data .tg-data-tile{text-align:left;min-width:0;min-height:67px;line-height:1.32}.tg-data-tile small{margin-top:3px;font-size:11px}.tg-data-card summary{cursor:pointer;min-height:38px}.tg-data-menu{display:grid;gap:5px}.tg-data-menu>.btn{text-align:left}
-.tg-intake-label{display:inline-block;border-radius:5px;padding:1px 4px;margin-right:3px;background:var(--bg);border:1px solid var(--border);color:var(--link);font-size:10px;font-weight:750;line-height:1.25;vertical-align:1px;white-space:nowrap}
+.r4-list .tg-supplier-row{background:#eaf4f3;box-shadow:0 -1px 0 var(--border) inset}body:not([data-theme=light]) .r4-list .tg-supplier-row{background:#222f34}.r4-list .tg-supplier-row .r4-open{background:transparent}.r4-list .tg-supplier-row .r4-body strong{color:var(--fg)}
+body[data-theme=light].ui-r4>header{color:var(--fg);border-bottom-color:var(--border)}
+body[data-theme=light].ui-r4>header .ov11-brand b,body[data-theme=light].ui-r4>header .ov11-header-button{color:var(--fg)}
+body[data-theme=light].ui-r4>header .ov11-brand small{color:var(--muted)}
+body[data-theme=light].ui-r4 .main-nav button:not(.active){background:var(--panel);border-color:var(--border);color:var(--fg)}
+body[data-theme=light].ui-r4 .main-nav button.active{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--on-accent)!important}
+body[data-theme=light].ui-r4 .r4-recent .split>.btn{color:var(--link)!important}
+body[data-theme=light].ui-r4 .r4-list .r4-icon,body[data-theme=light].ui-r4 .r4-list .r4-actions summary{color:var(--fg)}
+body[data-theme=light].ui-r4 .r4-debt-tabs button:not(.active){background:var(--panel);color:var(--fg);border-color:var(--border)}
+body[data-theme=light].ui-r4 .r4-stat-icon{color:var(--link)!important;background:#e8eff5;border-color:#b8c9d6}
+body[data-theme=light].ui-r4 :is(.pilot-heading,.r4-heading,.supplier-profile,.tg-data,.tg-trash) :is(h1,h2,h3){color:var(--fg)}
+body[data-theme=light].ui-r4 #headerSync[data-mode=synced]{color:#205c41}
+body[data-theme=light].ui-r4 #headerSync[data-mode=busy]{color:#284b78}
+body[data-theme=light].ui-r4 #headerSync[data-mode=waiting]{color:#754b1a}
+body[data-theme=light].ui-r4 #headerSync[data-mode=error]{color:#982d35}
 .tg-data .tg-check-card h3{margin:0 0 6px}.tg-check-result{display:flex;justify-content:space-between;align-items:center;gap:7px}.tg-check-result strong{display:block;font-size:13px;line-height:1.25}.tg-check-result .btn{flex:none;padding-inline:8px;font-size:12px}.tg-check-result small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.tg-check-state[data-status=pass]{color:var(--green)}.tg-check-state[data-status=error]{color:var(--red)}.tg-check-detail{margin-top:7px}.tg-check-detail summary{display:flex;align-items:center;gap:5px;min-height:40px;color:var(--link);font-size:13px}.tg-check-detail summary::before{content:"›"}.tg-check-detail[open] summary::before{transform:rotate(90deg)}.tg-check-detail :is(p,ul){font-size:12px;margin:4px 0 8px;color:var(--muted)}.tg-check-detail ul{padding-left:16px}
 .tg-trash .search{width:100%;max-width:none}.tg-trash-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.tg-trash-tabs button{font-size:12px}.tg-trash-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.tg-trash-row :is(small,b,span){display:block;overflow-wrap:anywhere}.tg-trash-row small{color:var(--muted);font-size:11px}
 @media(max-width:375px){.tg-list-tools{gap:4px;padding-inline:6px}.tg-list-tools button{padding-inline:5px}.tg-data-tile{padding-inline:7px!important}.ov11-header-actions{gap:4px!important}body.ui-r4[data-theme] #tg-quick-theme{width:40px;flex-basis:40px}}
 
-body.tg-ui-review #headerSync{display:none!important}
+body.tg-ui-review #headerSync[data-mode=review]{color:var(--muted);border:1px solid var(--border)!important;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 5px;min-width:48px;white-space:nowrap}
+body.tg-ui-review #headerSync[data-mode=review] svg{width:21px;height:21px;flex:none}
+@media(max-width:480px){body.ui-r4 .ov11-header-actions{gap:3px;flex:none}body.tg-ui-review .ov11-header-actions #headerSync[data-mode=review]{width:40px;min-width:40px;max-width:40px;display:flex;flex-direction:column;gap:1px;font-size:10px}body.ui-r4 .ov11-header-actions>button{flex-shrink:0}body.ui-r4>header .ov11-brand img{flex:none}body.ui-r4>header .ov11-brand b{overflow-wrap:normal}body.ui-r4>header .ov11-brand small{line-height:1.2}}
+@media(max-width:360px){body.ui-r4>header .ov11-brand img{height:32px;width:29px}body.ui-r4>header .ov11-brand{gap:4px}body.ui-r4>header .ov11-brand b{font-size:12px}body.ui-r4>header .ov11-header-button{width:29px}}
 </style><script>(function(){
 'use strict';
 const review=window.TG_UI_REVIEW===true;
@@ -655,8 +672,17 @@ document.addEventListener('click',e=>{
  if(yes){const tid=yes.dataset.tgRestoreYes;if(closeModal(true)!==false)void restoreTrash(tid,true)}
 });
 if(review){
+ const reviewSyncLabel='Đồng bộ: Tắt trong bản thử';
+ function markReviewSync(){
+  const b=document.getElementById('headerSync');if(!b)return;
+  b.dataset.mode='review';b.setAttribute('aria-label',reviewSyncLabel);b.title=reviewSyncLabel;
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 3M4 16l3 3a7 7 0 0 0 12-3"/></svg><span>Tắt</span>';
+  b.onclick=()=>modal('Đồng bộ đang tắt','<p>Bản thử dùng sổ mẫu riêng. Ứng dụng chính vẫn đồng bộ như trước.</p><div class="foot"><button class="btn" type="button" onclick="closeModal()">Đóng</button></div>');
+ }
+ const reviewSyncBefore=window.updateSyncHeader;window.updateSyncHeader=function(...args){reviewSyncBefore?.(...args);markReviewSync();};
+ markReviewSync();
  const renderBeforeReview=render;
- render=function(...args){const result=renderBeforeReview(...args);const label=document.querySelector('body>header small');if(label)label.textContent='Bản thử · sổ mẫu riêng';return result;};
+ render=function(...args){const result=renderBeforeReview(...args);const label=document.querySelector('body>header small');if(label)label.textContent='Bản thử · sổ mẫu riêng';markReviewSync();return result;};
  const h=document.querySelector('body>header small');
  if(h)h.textContent='Bản thử · sổ mẫu riêng';
 }
