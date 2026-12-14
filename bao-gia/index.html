@@ -208,14 +208,44 @@ const DEBT_TARGET_ORIGIN=location.hostname==='baogia-tungcnc.pages.dev'?'https:/
 let directSendSession=null;
 function directSendStatus(text,urgent=false){const el=document.getElementById('directTransferStatus');if(el){el.textContent=text;el.style.fontWeight=urgent?'700':'';el.style.color=urgent?'#a62f45':'';if(urgent)el.scrollIntoView({block:'center',behavior:'smooth'});}if(urgent)alert(text);}
 function endDirectSession(s){if(directSendSession!==s)return;clearTimeout(s.timer);directSendSession=null;}
+let directNavigating=false;
+window.addEventListener('pageshow',()=>{if(directNavigating){directNavigating=false;directSendStatus('Kiểm tra báo giá trong Hộp thư Công Nợ.');}});
 async function startDirectTransfer(){
- if(!DEBT_TARGET_ORIGIN)return directSendStatus('Bản này chưa kết nối Hộp thư. Dùng Xuất JSON dự phòng.');
+ if(!DEBT_TARGET_ORIGIN)return directSendStatus('Bản này chưa kết nối Hộp thư Công Nợ.');
+ if(directNavigating||directSendSession)return;
+ if(location.protocol!=='https:'||!crypto.subtle)return directSendStatus('Cần mở Báo Giá Nhanh qua HTTPS để gửi.',true);
+ directNavigating=true;
+ try{
+  const data=await stableDebtTransfer();
+  const bytes=new TextEncoder().encode(JSON.stringify(data));
+  // Avoid long URLs on mobile; keep the large-quote window flow.
+  if(bytes.length>36000){
+   directNavigating=false;
+   const area=document.getElementById('directTransferStatus'),button=document.createElement('button');
+   directSendStatus('Báo giá dài, cần mở Công Nợ trong cửa sổ mới. ');
+   button.type='button';button.textContent='Mở Công Nợ để gửi';button.onclick=startDirectWindowTransfer;
+   area.append(button);return;
+  }
+  localStorage.setItem('tungcnc_quick_draft_v2',JSON.stringify(state()));
+  const token=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const a=document.createElement('a');
+  a.href=DEBT_TARGET_ORIGIN+'/?nhan-bao-gia=2#nhan-bao-gia='+token;
+  a.target='_self';
+  a.referrerPolicy='origin';
+  document.body.append(a);
+  directSendStatus('Đang mở Hộp thư Công Nợ. Chưa tạo đơn.');
+  a.click();
+  a.remove();
+ }catch(e){directNavigating=false;directSendStatus('Chưa gửi báo giá: '+e.message,true);}
+}
+async function startDirectWindowTransfer(){
+ if(!DEBT_TARGET_ORIGIN)return directSendStatus('Bản này chưa kết nối Hộp thư Công Nợ.');
  if(directSendSession)return directSendStatus('Đang chờ Hộp thư nhận báo giá.');
- if(location.protocol!=='https:'||!crypto.subtle)return directSendStatus('Bản file/offline chưa có nguồn HTTPS xác thực. Dùng Xuất JSON dự phòng; không có dữ liệu nào được gửi.',true);
+ if(location.protocol!=='https:'||!crypto.subtle)return directSendStatus('Cần mở Báo Giá Nhanh qua HTTPS để gửi.',true);
  let payload;try{payload=buildDebtTransfer();}catch(e){return directSendStatus(e.message,true);}
  const s={sourceNonce:tgNonce(),popup:null,payload:null,receiverNonce:null,origin:DEBT_TARGET_ORIGIN,sent:false};directSendSession=s;
  // Open synchronously in the click handler so mobile popup blockers can permit it.
- s.popup=window.open(DEBT_TARGET_ORIGIN+'/','_blank');if(!s.popup){endDirectSession(s);return directSendStatus('Trình duyệt chặn cửa sổ mới. Cho phép mở cửa sổ hoặc dùng JSON dự phòng.',true);}
+ s.popup=window.open(DEBT_TARGET_ORIGIN+'/','_blank');if(!s.popup){endDirectSession(s);return directSendStatus('Báo giá dài cần mở cửa sổ Công Nợ. Trình duyệt đang chặn cửa sổ mới; chưa gửi báo giá.',true);}
  directSendStatus('Đang gửi vào Hộp thư. Chưa tạo đơn.');
  s.timer=setTimeout(()=>{if(directSendSession===s){directSendStatus('Chưa nhận được xác nhận. Kiểm tra Hộp thư Công Nợ trước khi gửi lại.');endDirectSession(s);}},120000);
  try{payload.transferId='tgq-v1-'+await tgQuoteDigest(payload);s.payload=payload;sendDirectPayload(s);}catch(e){directSendStatus('Không chuẩn bị được dữ liệu: '+e.message,true);endDirectSession(s);}
