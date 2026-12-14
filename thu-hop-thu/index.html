@@ -50,13 +50,15 @@ $('close').onclick=()=>$('dialog').close();
 function move(r,status,note){
  const old=r.status;r.status=status;$('dialog').close();render();toast(note,()=>{r.status=old;render();});
 }
-function confirm(r,kind){
- const reject=kind==='rejected';
- open(reject?'Từ chối báo giá?':'Ẩn báo giá đã từ chối?',[
-  div('p','',reject?'Báo giá được đưa vào Lịch sử. Không tạo đơn công nợ.':'Báo giá không còn hiện trong Lịch sử mặc định. Có thể tìm và hiện lại ở mục Đã ẩn.'),
-  Object.assign(div('div','dia-actions'),{}),
+function confirm(r){
+ open('Hủy và xóa hẳn?',[
+  div('p','','Báo giá '+r.name+' sẽ bị xóa khỏi Hộp thư và không còn trong Lịch sử. Không thể hoàn tác. Báo giá gốc và sổ Công Nợ không thay đổi.'),
+  div('div','dia-actions'),
  ]);
- $('dialogBody').lastChild.append(button('Quay lại','ghost',()=>$('dialog').close()),button(reject?'Từ chối':'Ẩn khỏi hộp thư',reject?'danger':'primary',()=>move(r,kind,reject?'Đã đưa vào Lịch sử.':'Đã ẩn báo giá.')));
+ $('dialogBody').lastChild.append(button('Quay lại','ghost',()=>$('dialog').close()),button('Xóa hẳn','danger',()=>{
+  if(!['pending','later','rejected'].includes(r.status))return;
+  rows=rows.filter(x=>x.id!==r.id);$('dialog').close();render();toast('Đã hủy và xóa báo giá khỏi Hộp thư.');
+ }));
 }
 function detail(r){
  const acts=div('div','dia-actions');
@@ -67,14 +69,13 @@ function detail(r){
 }
 function more(r){
  const list=div('div','dia-list');
- if(r.status==='pending'||r.status==='later')list.append(button('Từ chối báo giá','danger',()=>confirm(r,'rejected')));
- if(r.status==='rejected')list.append(button('Ẩn khỏi hộp thư','secondary',()=>confirm(r,'hidden')),button('Đưa lại vào chờ','ghost',()=>move(r,'pending','Đã đưa báo giá lại vào chờ.')));
- if(r.status==='hidden')list.append(button('Hiện lại trong Lịch sử','secondary',()=>move(r,'rejected','Đã hiện lại báo giá.')));
+ if(r.status==='pending'||r.status==='later')list.append(button('Hủy và xóa hẳn','danger',()=>confirm(r)));
+ if(r.status==='rejected')list.append(button('Hủy và xóa hẳn','danger',()=>confirm(r)),button('Đưa lại vào chờ','ghost',()=>move(r,'pending','Đã đưa báo giá lại vào chờ.')));
  open(r.name,[div('p','sub',r.code),list]);
 }
 function tools(){
  const list=div('div','dia-list');
- list.append(button('Xem báo giá đã ẩn','secondary',()=>{$('dialog').close();tab='history';filter='hidden';$('search').value='';render()}),button('Đặt lại dữ liệu mẫu','ghost',()=>{rows=structuredClone(seed);tab='pending';filter='all';$('search').value='';$('dialog').close();render();toast('Đã đặt lại dữ liệu mẫu.');}));
+ list.append(button('Đặt lại dữ liệu mẫu','ghost',()=>{rows=structuredClone(seed);tab='pending';filter='all';$('search').value='';$('dialog').close();render();toast('Đã đặt lại dữ liệu mẫu.');}));
  open('Công cụ hộp thư',[div('p','sub','Trên bản chính, thao tác nhập và sao lưu tệp sẽ nằm ở đây.'),list]);
 }
 $('tools').onclick=tools;$('search').oninput=render;
@@ -82,7 +83,7 @@ function render(){
  const ns=counts();$('summary').textContent=ns.pending?ns.pending+' báo giá cần xem. Chỉ tạo đơn khi anh tiếp nhận.':'Không có báo giá mới cần xử lý.';
  $('tabs').replaceChildren(...['pending','later','history'].map(k=>{let b=button(labels[k],'tab',()=>{tab=k;filter='all';$('search').value='';render()});b.setAttribute('role','tab');b.setAttribute('aria-selected',String(k===tab));b.append(div('span','count',String(ns[k])));return b;}));
  const filterBox=$('filters');filterBox.hidden=tab!=='history';filterBox.style.display=filterBox.hidden?'none':'flex';
- filterBox.replaceChildren(...[['all','Tất cả'],['accepted','Đã tiếp nhận'],['rejected','Đã từ chối'],['hidden','Đã ẩn']].map(([key,label])=>button(label,'ghost '+(key===filter?'active':''),()=>{filter=key;render()})));
+ filterBox.replaceChildren(...[['all','Tất cả'],['accepted','Đã tiếp nhận'],['rejected','Đã từ chối']].map(([key,label])=>button(label,'ghost '+(key===filter?'active':''),()=>{filter=key;render()})));
  const q=searchable($('search').value.trim());
  const list=rows.filter(r=>(tab!=='history'?r.status===tab:filter==='all'?['accepted','rejected'].includes(r.status):r.status===filter)&&searchable(r.name+' '+r.code+' '+r.title).includes(q));
  $('cards').replaceChildren(...list.map(r=>{
@@ -92,8 +93,7 @@ function render(){
   if(r.status==='pending')act.append(button('Xem / Tiếp nhận','primary',()=>detail(r)),button('Để sau','secondary',()=>move(r,'later','Đã chuyển sang Để sau.')));
   if(r.status==='later')act.append(button('Xem báo giá','secondary',()=>detail(r)),button('Đưa lại vào chờ','ghost',()=>move(r,'pending','Đã đưa báo giá lại vào chờ.')));
   if(r.status==='accepted'||r.status==='rejected'||r.status==='hidden')act.append(button('Xem báo giá','secondary',()=>detail(r)));
-  if(r.status==='rejected')act.append(button('Ẩn khỏi hộp thư','ghost',()=>confirm(r,'hidden')));
-  if(r.status==='hidden')act.append(button('Hiện lại','ghost',()=>move(r,'rejected','Đã hiện lại báo giá.')));
+  if(r.status==='rejected'||r.status==='later')act.append(button('Hủy và xóa hẳn','danger',()=>confirm(r)));
   if(['pending','later'].includes(r.status)){const x=button('⋯','icon',()=>more(r));x.setAttribute('aria-label','Thao tác khác cho '+r.name);act.append(x);}
   article.append(heading,div('p','title',r.title),meta,act);return article;
  }));
