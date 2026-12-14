@@ -112,9 +112,12 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
  }
  if(model.d.carry){
   const {cutoff,before,transferred,paid}=model.d.carry;
-  const parts=[transferred>0?'Chuyển khoản '+model.cash(transferred):'',paid>0?'Thanh toán '+model.cash(paid):''].filter(Boolean);
-  const result=before>0?'Còn nợ lại '+model.cash(before):before<0?'Còn dư '+model.cash(-before):'Không còn nợ cũ';
-  const label=parts.length?parts.join(' và ')+', '+result.toLocaleLowerCase('vi'):'Chốt nợ: '+result;
+  // Abbreviate only exact millions with at most two decimal digits. The amount column stays unchanged.
+  const shortCash=n=>Number.isSafeInteger(n)&&n>=1000000&&n%10000===0
+   ?new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(n/1000000)+'tr':model.cash(n);
+  const parts=[transferred>0?'Chuyển khoản '+shortCash(transferred):'',paid>0?'Thanh toán '+shortCash(paid):''].filter(Boolean);
+  const result=before>0?'Còn nợ':before<0?'Còn dư':'Hết nợ cũ';
+  const label=parts.length?parts.join(' + ')+' · '+result:(before>0?'Nợ chuyển sang':before<0?'Dư chuyển sang':result);
   push([row('carry',cutoff,[model.dateLines(cutoff),wrap(label,tableW(1),body,true),[],[model.cash(before)]],true)]);
  }
  [...orders,...receipts].sort((a,b)=>{
