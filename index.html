@@ -85,7 +85,13 @@ td,th,.compactrow{border-bottom-color:#343d46}
   <path d="M4 12h16" />
   <path d="M4 19h16" />
 </svg><span>Thêm</span></button></nav></div><section id="updateNotice" role="status" style="display:none;background:#e8f3ff;color:#153a5c;border:1px solid #9fc6e8;padding:12px;border-radius:10px;margin:10px 0">Có phiên bản ứng dụng mới. <button class="btn primary" onclick="applyAppUpdate()">Cập nhật giao diện</button> <button class="btn" onclick="document.getElementById('updateNotice').style.display='none'">Để sau</button><div class="muted">Dữ liệu công nợ trên thiết bị không bị xóa.</div></section><section id="storageNotice" style="display:none;background:#fff1c7;color:#6d4700;border:1px solid #dfc88a;padding:12px;border-radius:10px;margin:10px 0"></section><section id="content"></section></main><div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="dialog"><h2 id="modalTitle"></h2><div id="modalBody"></div></div></div><div id="toast"></div><input id="quoteInboxFile" class="file" type="file" accept=".json,application/json" onchange="queueQuoteFile(event)"><input id="quoteTransferFile" class="file" type="file" accept=".json,application/json" onchange="previewQuoteTransfer(event)"><input id="excelImportFile" class="file" type="file" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="previewExcelImport(event)"><input id="backupCheckFile" class="file" type="file" accept="application/json,.json" onchange="inspectBackupFile(event)"><input id="importFile" class="file" type="file" accept="application/json,.json" onchange="importData(event)"><script src="./safety.js"></script><script src="./recovery.js"></script><script src="./excel.js"></script><script src="./excel-import.js"></script><script src="./quote-transfer.js"></script><script src="./order-details.js"></script><script src="./integrity.js"></script><script src="./quote-inbox.js"></script><script src="./debt-center.js"></script><script src="./backup-check.js"></script><script src="./business-tools.js"></script><script src="./trial-readiness.js"></script><script src="./minimal-ui.js"></script><script src="./restore-preview.js"></script><script>
-'use strict';const DBNAME='tg-ui-review-sandbox-v1',STORE='state';const MIGRATION=window.TG_UI_REVIEW?{"partners":[{"id":"an","type":"customer","name":"Khách mẫu An","phone":"0900 000 200","address":"Địa chỉ mẫu"},{"id":"binh","type":"customer","name":"Khách mẫu Bình","phone":"0900 000 201","address":"Địa chỉ mẫu"},{"id":"van","type":"supplier","name":"Nhà cung cấp mẫu Ván","phone":"0900 000 202","address":"Địa chỉ mẫu"},{"id":"son","type":"supplier","name":"Nhà cung cấp mẫu Sơn","phone":"0900 000 203","address":"Địa chỉ mẫu"}],"orders":[{"id":"o1","code":"BG-MAU-021","partnerId":"binh","title":"Vách CNC chữ vạn khung gỗ","amount":5278500,"created":"2026-12-14"},{"id":"o2","code":"BG-MAU-018","partnerId":"an","title":"Bộ vách phòng thờ MDF phủ veneer sồi","amount":14986000,"created":"2026-12-12"},{"id":"o3","code":"BG-MAU-014","partnerId":"an","title":"Vách ngăn hoa sen khung cong","amount":5175000,"created":"2026-12-10"},{"id":"p1","code":"PN-MAU-053","partnerId":"van","title":"Ván MDF và plywood","amount":7040000,"created":"2026-12-08"},{"id":"p2","code":"PN-MAU-041","partnerId":"van","title":"Vật tư phòng sơn","amount":2150000,"created":"2026-12-02"},{"id":"p3","code":"PN-MAU-039","partnerId":"son","title":"Sơn PU","amount":1800000,"created":"2026-12-03"}],"payments":[{"id":"thu-0","orderId":"o1","amount":850000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-1","orderId":"o2","amount":4000000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-2","orderId":"o3","amount":1500000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-3","orderId":"p1","amount":1000000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-4","orderId":"p3","amount":1800000,"date":"2026-12-14","method":"Chuyển khoản"}],"trash":[{"id":"trash-1","kind":"orders","record":{"id":"deleted-1","code":"BG-MAU-012","partnerId":"an","title":"Bộ nẹp mẫu","amount":820000,"created":"2026-12-08"},"deletedAt":"2026-12-13T08:00:00Z"},{"id":"trash-2","kind":"payments","record":{"id":"deleted-2","orderId":"deleted-1","amount":300000,"date":"2026-12-11","method":"Tiền mặt","note":"Khoản thử cho đơn đã xóa"},"deletedAt":"2026-12-13T07:55:00Z"}]}:{partners:[],orders:[],payments:[]};let db,state={partners:[],orders:[],payments:[]},current='dashboard',filter='';const $=s=>document.querySelector(s),money=n=>new Intl.NumberFormat('vi-VN').format(Math.round(Number(n)||0))+'đ',today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('vi-VN'):'—',id=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=v=>Math.max(0,Number(v)||0),partner=i=>state.partners.find(x=>x.id===i),order=i=>state.orders.find(x=>x.id===i),paid=i=>state.payments.filter(x=>x.orderId===i).reduce((a,x)=>a+x.amount,0),balance=o=>o.cancelled?0:o.amount-paid(o.id),due=o=>balance(o)>0&&o.due&&o.due<today(),total=(type)=>state.orders.filter(o=>partner(o.partnerId)?.type===type).reduce((a,o)=>a+balance(o),0);
+'use strict';const DBNAME='tg-ui-review-sandbox-v1',STORE='state';const MIGRATION=window.TG_UI_REVIEW?{"partners":[{"id":"an","type":"customer","name":"Khách mẫu An","phone":"0900 000 200","address":"Địa chỉ mẫu"},{"id":"binh","type":"customer","name":"Khách mẫu Bình","phone":"0900 000 201","address":"Địa chỉ mẫu"},{"id":"van","type":"supplier","name":"Nhà cung cấp mẫu Ván","phone":"0900 000 202","address":"Địa chỉ mẫu"},{"id":"son","type":"supplier","name":"Nhà cung cấp mẫu Sơn","phone":"0900 000 203","address":"Địa chỉ mẫu"}],"orders":[{"id":"o1","code":"BG-MAU-021","partnerId":"binh","title":"Vách CNC chữ vạn khung gỗ","amount":5278500,"created":"2026-12-14"},{"id":"o2","code":"BG-MAU-018","partnerId":"an","title":"Bộ vách phòng thờ MDF phủ veneer sồi","amount":14986000,"created":"2026-12-12"},{"id":"o3","code":"BG-MAU-014","partnerId":"an","title":"Vách ngăn hoa sen khung cong","amount":5175000,"created":"2026-12-10"},{"id":"p1","code":"PN-MAU-053","partnerId":"van","title":"Ván MDF và plywood","amount":7040000,"created":"2026-12-08"},{"id":"p2","code":"PN-MAU-041","partnerId":"van","title":"Vật tư phòng sơn","amount":2150000,"created":"2026-12-02"},{"id":"p3","code":"PN-MAU-039","partnerId":"son","title":"Sơn PU","amount":1800000,"created":"2026-12-03"}],"payments":[{"id":"thu-0","orderId":"o1","amount":850000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-1","orderId":"o2","amount":4000000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-2","orderId":"o3","amount":1500000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-3","orderId":"p1","amount":1000000,"date":"2026-12-14","method":"Chuyển khoản"},{"id":"thu-4","orderId":"p3","amount":1800000,"date":"2026-12-14","method":"Chuyển khoản"}],"trash":[{"id":"trash-1","kind":"orders","record":{"id":"deleted-1","code":"BG-MAU-012","partnerId":"an","title":"Bộ nẹp mẫu","amount":820000,"created":"2026-12-08"},"deletedAt":"2026-12-13T08:00:00Z"},{"id":"trash-2","kind":"payments","record":{"id":"deleted-2","orderId":"deleted-1","amount":300000,"date":"2026-12-11","method":"Tiền mặt","note":"Khoản thử cho đơn đã xóa"},"deletedAt":"2026-12-13T07:55:00Z"}]}:{partners:[],orders:[],payments:[]};if(window.TG_UI_REVIEW){
+ const older=structuredClone(MIGRATION);
+ older.orders=older.orders.filter(o=>o.id!=='o3');
+ older.payments=older.payments.filter(p=>p.orderId!=='o3');
+ MIGRATION.recovery=[{id:'review-pre-import',at:'2026-12-14T06:15:00Z',source:'excel',summary:'Bản mẫu · trước khi nhập 1 đơn Excel',data:older}];
+}
+let db,state={partners:[],orders:[],payments:[]},current='dashboard',filter='';const $=s=>document.querySelector(s),money=n=>new Intl.NumberFormat('vi-VN').format(Math.round(Number(n)||0))+'đ',today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('vi-VN'):'—',id=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=v=>Math.max(0,Number(v)||0),partner=i=>state.partners.find(x=>x.id===i),order=i=>state.orders.find(x=>x.id===i),paid=i=>state.payments.filter(x=>x.orderId===i).reduce((a,x)=>a+x.amount,0),balance=o=>o.cancelled?0:o.amount-paid(o.id),due=o=>balance(o)>0&&o.due&&o.due<today(),total=(type)=>state.orders.filter(o=>partner(o.partnerId)?.type===type).reduce((a,o)=>a+balance(o),0);
 function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';setTimeout(()=>$('#toast').style.display='none',2600)}
 let storageMode='indexeddb';
 const STORAGE_KEY='tg-ui-review-sandbox-offline-v1';
@@ -376,9 +382,10 @@ async function applyBackupFile(e){
   state=imported;if(await commit('import')){closeModal(true);pendingBackupRestore=null;toast('Đã nhập; bản trước nhập nằm trong Quản lý dữ liệu')}
  }catch(err){alert('Không thể nhập: '+err.message)}finally{e.target.value=''}
 }
-async function restoreRecovery(rid){
+async function restoreRecovery(rid,onConfirm){
  const r=state.recovery.find(x=>x.id===rid);if(!r)return;
  if(!confirm('Quay về dữ liệu trước lần nhập này? Dữ liệu hiện tại cũng được giữ làm bản phục hồi.'))return;
+ onConfirm?.();
  const previous=structuredClone(committed);delete previous.recovery;
  try{const check=TGBackupCheck.parseBackup({app:'TungGiang-CongNo',version:2,data:r.data});if(check.errors.length)throw Error(check.errors.join('; '));const restored=check.data;restored.recovery=[...state.recovery,{id:id(),at:new Date().toISOString(),data:previous}];restored.audit=structuredClone(state.audit);restored.revision=state.revision;state=restored;await commit('import')}catch(err){alert('Không thể phục hồi: '+err.message)}
 }
@@ -591,10 +598,27 @@ body[data-theme=light].ui-r4 #headerSync[data-mode=error]{color:#982d35}
 .tg-trash .search{width:100%;max-width:none}.tg-trash-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.tg-trash-tabs button{font-size:12px}.tg-trash-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.tg-trash-row :is(small,b,span){display:block;overflow-wrap:anywhere}.tg-trash-row small{color:var(--muted);font-size:11px}
 @media(max-width:375px){.tg-list-tools{gap:4px;padding-inline:6px}.tg-list-tools button{padding-inline:5px}.tg-data-tile{padding-inline:7px!important}.ov11-header-actions{gap:4px!important}body.ui-r4[data-theme] #tg-quick-theme{width:40px;flex-basis:40px}}
 
+body.ui-r4 .ov11-header-actions #headerSync{order:2}
 body.tg-ui-review #headerSync[data-mode=review]{color:var(--muted);border:1px solid var(--border)!important;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 5px;min-width:48px;white-space:nowrap}
 body.tg-ui-review #headerSync[data-mode=review] svg{width:21px;height:21px;flex:none}
 @media(max-width:480px){body.ui-r4 .ov11-header-actions{gap:3px;flex:none}body.tg-ui-review .ov11-header-actions #headerSync[data-mode=review]{width:40px;min-width:40px;max-width:40px;display:flex;flex-direction:column;gap:1px;font-size:10px}body.ui-r4 .ov11-header-actions>button{flex-shrink:0}body.ui-r4>header .ov11-brand img{flex:none}body.ui-r4>header .ov11-brand b{overflow-wrap:normal}body.ui-r4>header .ov11-brand small{line-height:1.2}}
 @media(max-width:360px){body.ui-r4>header .ov11-brand img{height:32px;width:29px}body.ui-r4>header .ov11-brand{gap:4px}body.ui-r4>header .ov11-brand b{font-size:12px}body.ui-r4>header .ov11-header-button{width:29px}}
+
+.tg-profile,.tg-recovery{display:grid;gap:12px}
+.tg-profile .panel,.tg-recovery .panel{margin:0;min-width:0}
+.tg-profile-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.tg-profile-head h2{margin:5px 0;overflow-wrap:anywhere}.tg-profile-head .muted{overflow-wrap:anywhere}
+.tg-profile-back{border:0;background:transparent;color:var(--link);font-weight:700;padding:0;min-height:34px;text-align:left}
+.tg-profile-more-btn{font-size:21px;min-width:44px;min-height:44px}
+.tg-profile-debt{margin:13px 0;color:var(--muted);display:grid;gap:3px}.tg-profile-debt strong{font-size:clamp(22px,6vw,32px);color:var(--fg)}
+.tg-profile-actions,.tg-profile-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tg-profile-tabs button,.tg-profile-actions button{min-height:44px;padding-inline:6px}
+.tg-profile-tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tg-profile .customer-orders>h3{display:none}.tg-profile .customer-payments h3{margin-top:0}
+.tg-recovery-list{display:grid;gap:8px;margin-top:10px}.tg-recovery-row{padding:12px;border:1px solid var(--border);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.tg-recovery-row>strong{display:block}.tg-recovery-row>p{margin:5px 0 9px;font-size:.875rem}.tg-recovery-actions{display:flex;gap:6px;flex-wrap:wrap}.tg-recovery-actions button{min-height:42px}
+.tg-recovery .tg-recovery-nav,.tg-profile-menu{display:grid;gap:8px}.tg-profile-menu h3{margin:8px 0 0}.tg-profile-menu button{text-align:left}
+.tg-data .tg-recovery-entry{margin-top:8px}.tg-recovery details{padding-top:12px}
 </style><script>(function(){
 'use strict';
 const review=window.TG_UI_REVIEW===true;
@@ -617,7 +641,8 @@ function mountHeader(){
  if(container&&!document.getElementById('tg-quick-theme')){
   const b=document.createElement('button');b.type='button';b.id='tg-quick-theme';b.innerHTML=icons;
   b.addEventListener('click',()=>setWorkshopTheme(document.body.dataset.theme==='light'?'graphite':'light',true));
-  container.append(b);
+  const sync=container.querySelector('#headerSync');
+  container.insertBefore(b,sync);
  }
  applyLabel();
 }
@@ -628,6 +653,83 @@ mountHeader();
 const tile=(title,hint,action,primary=false)=>'<button type="button" class="btn tg-data-tile '+(primary?'primary':'')+'" onclick="'+action+'"><b>'+title+'</b><small>'+hint+'</small></button>';
 const btn=(title,action)=>'<button type="button" class="btn" onclick="'+action+'">'+title+'</button>';
 const pick=id=>"document.getElementById('"+id+"').click()";
+
+const customerPanels=new Map();
+const beforeOpenCustomer=openCustomer;
+openCustomer=function(pid,...args){if(pid!==selectedCustomer||current!=='customer-detail')customerPanels.delete(pid);return beforeOpenCustomer(pid,...args);};
+window.tgCustomerPanel=function(pid,key){
+ if(current!=='customer-detail'||selectedCustomer!==pid||!['orders','payments'].includes(key))return;
+ customerPanels.set(pid,key);render();document.querySelector('.tg-profile-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+};
+function customerAction(label,handler){return btn(label,'closeModal(true);'+handler);}
+window.tgCustomerMenu=function(pid){
+ const p=partner(pid);if(!p)return;
+ const k="'"+jsid(pid)+"'";
+ modal('Tùy chọn khách hàng','<div class="tg-profile-menu"><h3>Báo cáo &amp; nhắc nợ</h3>'+
+ customerAction('Bảng thống kê đơn hàng','statement('+k+')')+
+ customerAction('Lịch sử nhắc nợ / Xác nhận đã gửi','showReminderHistory('+k+')')+
+ '<h3>Hồ sơ</h3>'+customerAction('Sửa thông tin','formPartner('+k+')')+
+ (p.note?'<p class="muted"><b>Ghi chú:</b> '+esc(p.note)+'</p>':'')+'</div>');
+};
+const beforeCustomerDetail=customerDetailView;
+customerDetailView=function(pid){
+ const p=partner(pid);if(!p||p.type!=='customer')return beforeCustomerDetail(pid);
+ const k="'"+jsid(pid)+"'", orders=state.orders.filter(o=>o.partnerId===pid), view=customerPanels.get(pid)||'orders';
+ const tabs=[['orders','Đơn hàng'],['payments','Lịch sử thu tiền']].map(([key,title])=>'<button type="button" class="btn" aria-pressed="'+(view===key)+'" onclick="tgCustomerPanel('+k+',\''+key+'\')">'+title+'</button>').join('');
+ return '<div class="tg-profile"><section class="panel"><button type="button" class="tg-profile-back" onclick="tab(\'customers\')">‹ Khách hàng</button>'+
+ '<div class="tg-profile-head"><div><h2>'+esc(p.name)+'</h2><div class="muted">'+([p.phone,p.address].filter(Boolean).map(esc).join(' · ')||'Chưa cập nhật liên hệ')+'</div>'+reminderStatusBadge(pid)+'</div>'+
+ '<button type="button" class="btn tg-profile-more-btn" aria-label="Tùy chọn khách hàng" onclick="tgCustomerMenu('+k+')">⋯</button></div>'+
+ '<div class="tg-profile-debt"><span>Còn phải thu</span><strong>'+money(orders.reduce((n,o)=>n+balance(o),0))+'</strong></div>'+
+ '<div class="tg-profile-actions"><button type="button" class="btn primary" onclick="formMultiPaymentFor('+k+')">Thu tiền</button>'+
+ btn('Nhắc nợ','sendDebtReminder('+k+')')+'</div></section>'+
+ '<div class="tg-profile-tabs" role="group" aria-label="Chi tiết khách hàng">'+tabs+'</div>'+
+ (view==='payments'?customerPaymentsView(pid):'<section class="panel">'+customerOrdersView(pid,orders)+'</section>')+'</div>';
+};
+function recoveryTime(at){
+ const d=new Date(at);return Number.isFinite(d.getTime())&&at?d.toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}):'Chưa rõ thời điểm';
+}
+function recoveryCounts(data){
+ const count=k=>Array.isArray(data?.[k])?data[k].length:0;
+ return count('partners')+' đối tác · '+count('orders')+' đơn / phiếu · '+count('payments')+' khoản thu / chi'+(count('trash')?' · '+count('trash')+' mục thùng rác':'');
+}
+function recoveryEntry(title,detail,actions){return '<article class="tg-recovery-row"><strong>'+title+'</strong><p class="muted">'+detail+'</p>'+(actions?'<div class="tg-recovery-actions">'+actions+'</div>':'')+'</article>';}
+window.tgRecoveryList=function(){modal('Bản phục hồi trước lần nhập',
+ '<div class="tg-recovery"><p class="muted">Chọn một mốc để xem trước. Chưa có dữ liệu nào thay đổi ở bước này.</p><div class="tg-recovery-list">'+
+ (state.recovery.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(r=>
+ recoveryEntry(esc(recoveryTime(r.at)),(r.summary?esc(r.summary)+'<br>':'')+recoveryCounts(r.data),btn('Xem bản này',"tgRecoveryInspect('"+jsid(r.id)+"')"))).join('')||
+ '<p>Máy này chưa có bản phục hồi trước lần nhập.</p>')+'</div></div>');};
+window.tgRecoveryBackup=function(rid){
+ const r=state.recovery.find(x=>x.id===rid);if(!r)return;
+ download('TungGiang_CongNo_TruocKhiNhap_'+today()+'.json',JSON.stringify({app:'TungGiang-CongNo',version:2,exportedAt:new Date().toISOString(),data:r.data},null,2),'application/json');
+};
+window.tgRecoveryInspect=function(rid){
+ const r=state.recovery.find(x=>x.id===rid);if(!r)return;
+ const q="'"+jsid(rid)+"'";
+ modal('Xem bản phục hồi','<div class="tg-recovery"><div class="tg-recovery-list">'+
+ recoveryEntry('Bản lúc '+esc(recoveryTime(r.at)),(r.summary?esc(r.summary)+'<br>':'')+recoveryCounts(r.data),'')+
+ recoveryEntry('Sổ đang mở',recoveryCounts(state),'')+'</div>'+
+ '<p class="muted">Quay về mốc này sẽ thay dữ liệu đang mở. Ứng dụng giữ lại một bản của sổ hiện tại trước khi thay.</p>'+
+ '<div class="tg-recovery-actions">'+btn('Quay lại','tgRecoveryList()')+
+ btn('Tải bản này','tgRecoveryBackup('+q+')')+btn('Phục hồi bản này','tgRecoveryConfirm('+q+')')+'</div></div>');
+};
+window.tgRecoveryConfirm=async function(rid){
+ if(!state.recovery.some(r=>r.id===rid))return;
+ // Existing validation, confirmation and commit logic remain authoritative.
+ await restoreRecovery(rid,()=>closeModal(true));
+};
+recoverySearchView=function(){
+ const notes=recoveryNotes.map(n=>'<li>'+esc(n)+'</li>').join('');
+ const old=recoveryCandidates.map((c,i)=>({c,i})).filter(x=>x.c.label!=='Kho hiện tại – bản đang mở');
+ return '<div class="tg-recovery"><section class="panel"><button type="button" class="tg-profile-back" onclick="tab(\'settings\')">‹ Dữ liệu</button>'+
+ '<h2>Tìm dữ liệu cũ</h2><p class="muted">Chỉ tìm trong trình duyệt và địa chỉ web đang mở. Không đọc được dữ liệu trên máy hay trình duyệt khác.</p>'+
+ '<div class="tg-recovery-actions"><button type="button" class="btn primary" onclick="scanLegacyData()" '+(recoveryScanning?'disabled':'')+'>'+(recoveryScanning?'Đang tìm…':'Tìm lại')+'</button>'+
+ btn('Bản trước lần nhập','tgRecoveryList()')+'</div>'+
+ '<h3>Kết quả</h3><p role="status" class="muted">'+(recoveryScanning?'Đang kiểm tra các nguồn trên máy này…':old.length?old.length+' nguồn ngoài sổ đang mở. Chưa khôi phục gì.':'Chưa tìm thấy dữ liệu cũ ngoài sổ đang mở.')+'</p>'+
+ '<div class="tg-recovery-list">'+old.map(({c,i})=>recoveryEntry(esc(c.label),recoveryCounts(c.raw)+(c.error?'<br>Cần đối chiếu: '+esc(c.error):''),btn('Tải bản này','exportRecoveryCandidate('+i+')')+(c.data?btn('Xem trước','applyRecoveryCandidate('+i+')'):''))).join('')+
+ recoveryEntry('Sổ đang mở · để đối chiếu',recoveryCounts(state),'')+'</div>'+
+ (notes?'<details><summary>Chi tiết tìm kiếm</summary><ul>'+notes+'</ul></details>':'')+'</section></div>';
+};
+
 dataSettingsView=function(){
  const syncText=review?'Đồng bộ tắt ở bản thử':(document.querySelector('#headerSync b')?.textContent?.trim()||'Chưa xác nhận trạng thái đồng bộ');
  const syncControl=typeof showDeviceManager==='function'?btn('Chi tiết','showDeviceManager(\'sync\')'):'';
@@ -635,11 +737,11 @@ dataSettingsView=function(){
  '<div class="tg-data-sync"><div class="split"><strong>'+esc(syncText)+'</strong>'+syncControl+'</div><div class="tg-data-metrics">'+[[state.partners.length,'Đối tác'],[state.orders.length,'Đơn / phiếu'],[state.payments.length,'Thu / chi']].map(([value,label])=>'<div><strong>'+value+'</strong><small>'+label+'</small></div>').join('')+'</div></div>'+
  '<h3>Làm việc với Excel</h3><div class="tg-data-pair">'+tile('Nhập Excel','Xem trước các đơn trước khi thêm',pick('excelImportFile'),true)+tile('Xuất Excel','Chọn báo cáo hoặc mẫu nhập','tgReviewExcel()')+'</div>'+
  '<h3>Sao lưu &amp; khôi phục</h3><div class="tg-data-pair">'+tile('Tạo bản sao','Giữ một bản ở nơi an toàn','tgReviewBackup()')+tile('Khôi phục','Xem mục còn thiếu trước khi thêm',pick('importFile'))+'</div>'+
+ '<div class="tg-data-pair tg-recovery-entry">'+tile('Tìm dữ liệu cũ','Trong trình duyệt đang mở','scanLegacyData()')+tile('Bản trước lần nhập',state.recovery.length?state.recovery.length+' mốc phục hồi':'Chưa có mốc phục hồi','tgRecoveryList()')+'</div>'+
  '<section class="tg-data-card tg-check-card"><h3>Kiểm tra dữ liệu</h3><div id="automaticDataCheck" data-integrity-readonly>'+dataCheckHTML()+'</div></section>'+
  '<details class="tg-data-card"><summary><b>Công cụ khác</b></summary><div class="tg-data-menu">'+
  btn('Tải Excel mẫu','exportExcelTemplate()')+btn('Xuất CSV','exportCSV()')+btn('Nhập báo giá từ JSON',pick('quoteInboxFile'))+
- btn('Kiểm tra tệp sao lưu',pick('backupCheckFile'))+btn('Xuất báo cáo đối soát','exportIntegrityReport()')+btn('Tìm dữ liệu cũ trên máy này','scanLegacyData()')+btn('Kiểm tra kỹ thuật','showTrialReadiness()')+
- '<details><summary>Bản phục hồi trước lần nhập</summary>'+safetySettings()+'</details></div></details></section></div>';
+ btn('Kiểm tra tệp sao lưu',pick('backupCheckFile'))+btn('Xuất báo cáo đối soát','exportIntegrityReport()')+btn('Kiểm tra kỹ thuật','showTrialReadiness()')+'</div></details></section></div>';
 };
 window.tgReviewExcel=()=>modal('Xuất Excel','<div class="tg-data-menu">'+btn('Xuất báo cáo Excel','exportExcel()')+btn('Xuất Excel theo mẫu nhập','closeModal(true);showMonthExcelExport()')+btn('Tải Excel mẫu','exportExcelTemplate()')+'</div>');
 window.tgReviewBackup=()=>modal('Tạo bản sao','<p>Tệp sao lưu chưa mã hóa. Anh giữ ở nơi riêng.</p><p class="muted">'+backupStatusText()+'</p><div class="tg-data-menu">'+btn('Bản sao đầy đủ (JSON)','exportData()')+btn('Gói sao lưu JSON + Excel','exportIndependentBackup()')+'</div>');
