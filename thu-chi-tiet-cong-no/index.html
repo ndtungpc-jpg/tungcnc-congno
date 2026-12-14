@@ -15,6 +15,10 @@ button.textbtn{background:none;color:var(--blue);border-color:transparent;min-he
 .f-search{display:grid;gap:5px;margin:0 0 10px}.f-searchbox{display:flex;align-items:center;gap:7px;background:#232b37;border:1px solid #56647b;border-radius:10px;padding:0 8px 0 12px;min-height:50px}.f-searchbox:focus-within{border-color:var(--gold)}.f-searchbox input{display:block;width:100%;min-width:0;background:none;color:var(--txt);border:0;padding:11px 0;font-size:16px;outline:none!important}.f-searchbox input::-webkit-search-cancel-button{display:none}.f-searchbox input::placeholder{color:#bbc4d5}.f-searchbox button{min-height:40px;flex:none;padding:4px 9px}.f-searchbox svg{width:19px;flex:none;color:var(--blue)}
 .f-tools{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;align-items:center;margin:8px 0 14px}.f-tools .btn{display:inline-flex;align-items:center;gap:6px}.f-sort{position:relative;display:flex;align-items:center;gap:6px;color:var(--blue);font-size:12px;margin-left:auto}.f-sort select{font:inherit;font-weight:750;background:#293344;color:var(--txt);border:1px solid #56647b;border-radius:8px;max-width:146px;min-height:44px;padding:0 7px}
 .f-badge{padding:3px 7px;font-size:11px;border-radius:5px;background:#303948;color:var(--blue);font-weight:700}.f-badge.gold{background:#423520;color:var(--gold)}.f-badge.green{background:#263a34;color:var(--lime)}.f-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.f-card-head h3{min-width:0;overflow-wrap:anywhere}.f-list{display:grid;gap:8px;margin-top:8px}.f-list .order{margin:0}.f-opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.f-opts .btn{min-height:44px}.f-found{font-variant-numeric:tabular-nums}.f-trash .card{margin-bottom:0}.f-trash .s-price{white-space:normal;text-align:right}.f-trash .s-pad{padding-left:0;padding-right:0}.f-trash .sub{overflow-wrap:anywhere}.f-trash .f-actions{display:flex;justify-content:flex-end;margin-top:9px}.f-trash h2{overflow-wrap:anywhere}.f-alert{color:var(--red)}.f-muted-pill{font-size:12px;color:var(--muted)}.f-trash-dialog .legend{grid-template-columns:1fr 1fr}.f-trash-dialog .legend strong{overflow-wrap:anywhere}
+</style>
+<style>
+.rp-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;background:var(--p);border:1px solid var(--line);border-radius:11px;padding:2px 7px 2px 0}.rp-row .rp-person{background:none;border:0;text-align:left;padding:10px 6px 10px 10px;display:grid;gap:3px;min-width:0;color:var(--txt)}.rp-person b{overflow-wrap:anywhere}.rp-person .sub{margin-top:0}.rp-debt{color:var(--txt);font-weight:720;white-space:nowrap}.rp-status{color:var(--muted);border:1px solid #536073;border-radius:999px;display:inline-flex;justify-content:center;align-items:center;padding:2px 8px;font-size:12px;font-weight:740;min-height:32px;white-space:nowrap;line-height:1.2;background:#29323e}.rp-status.rp-recent{background:#3b3021;color:var(--gold);border-color:#947548;min-height:44px}.rp-status.rp-paid{color:var(--lime);background:#263731;border-color:#556e60}.rp-status.rp-late{color:var(--red);background:#382b33;border-color:#76515a}.rp-profile{margin-top:11px;padding-top:8px;border-top:1px solid var(--line);display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between}.rp-profile .rp-history{min-height:40px;padding:4px 6px;color:var(--blue);border:1px solid transparent}.rp-profile .rp-history:hover{border-color:var(--line)}.rp-filters{margin-top:13px}.rp-log{display:grid;gap:6px;margin:10px 0}.rp-log-row{border:1px solid var(--line);border-radius:9px;padding:7px 9px}.rp-dlg-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;margin-top:10px}.rp-dlg-actions button{flex:1 1 auto}.rp-note{margin-top:7px}.rp-empty{padding-top:7px}
+@media(max-width:350px){.rp-status{font-size:11px;padding-inline:5px}.rp-row .rp-person{padding-left:8px}}
 </style></head>
 <body><main class="shell"><header class="brand"><span>TÙNG GIANG CNC</span><span class="badge">BẢN THỬ · DỮ LIỆU MẪU</span></header><div id="app"></div></main>
 <dialog id="info" aria-labelledby="infoTitle"><div class="row"><h2 id="infoTitle"></h2><button type="button" class="btn ghost" data-action="close" aria-label="Đóng">×</button></div><div id="infoBody" class="dlg-body"></div></dialog>
@@ -53,7 +57,7 @@ const demoLedgers={
 };
 let demoClient='an',demoFromOrders=false;
 const demoCustomerName=()=>demoProfiles.find(x=>x.id===demoClient).name;
-const fLists={customers:{q:'',status:'all',sort:'name'},orderlist:{q:'',status:'open',sort:'new'}};
+const fLists={customers:{q:'',status:'all',sort:'name',rem:'any'},orderlist:{q:'',status:'open',sort:'new'}};
 const normDemo=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').trim();
 const digitDemo=v=>String(v||'').replace(/\D/g,'');
 const demoOrdersFor=p=>p===demoClient?orders:demoLedgers[p].orders;
@@ -62,14 +66,72 @@ const fSvg='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="curr
 function fMatch(parts,q,phone=''){
  const n=normDemo(q);return !n||parts.some(p=>normDemo(p).includes(n))||(/^[\d\s()+.-]+$/.test(n)&&digitDemo(n)&&digitDemo(phone).includes(digitDemo(n)));
 }
+
+const rpWindow=86400000,rpKey='tg-ui-preview-reminders-v1';
+const rpEvents=(()=>{try{const data=JSON.parse(sessionStorage.getItem(rpKey)||'null');if(Array.isArray(data))return data;}catch{}return [{id:'example-binh',pid:'binh',kind:'export',type:'copy',at:Date.now()-40*60000}];})();
+let rpPending=null,rpHistoryPid='';
+const rpClock=at=>new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(at);
+const rpDate=at=>new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(at);
+const rpLatest=pid=>[...rpEvents].reverse().find(e=>e.pid===pid&&e.kind==='export');
+function rpRecent(pid,now=Date.now()){const e=rpLatest(pid);return e&&now-e.at>=0&&now-e.at<rpWindow?e:null;}
+function rpPersist(){try{sessionStorage.setItem(rpKey,JSON.stringify(rpEvents));}catch{}}
+function rpStatus(pid,owing){
+ const r=rpRecent(pid);
+ if(r)return '<button type="button" class="rp-status rp-recent" data-action="rp-history" data-id="'+pid+'" aria-label="Đã nhắc lúc '+rpClock(r.at)+' · Xem lịch sử">Đã nhắc · '+rpClock(r.at)+'</button>';
+ const os=demoOrdersFor(pid);
+ if(os.some(o=>owed(o)>0&&o.deadline&&o.deadline<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date())))return '<span class="rp-status rp-late">Quá hạn</span>';
+ if(owing<=0&&os.length)return '<span class="rp-status rp-paid">Đã thanh toán</span>';
+ return '<span class="rp-status">Chưa nhắc</span>';
+}
+function rpProfile(){return '<div class="rp-profile">'+rpStatus(demoClient,sumOwed())+btn('Lịch sử nhắc nợ','rp-history','ghost rp-history')+'</div>';}
+const rpFilterNames={any:'Tất cả',yes:'Đã nhắc',no:'Chưa nhắc'};
+function rpFilter(q){return '<p class="caps rp-filters">Nhắc nợ trong 24 giờ</p><div class="f-opts" aria-label="Lọc theo dấu nhắc">'+Object.entries(rpFilterNames).map(([k,v])=>'<button type="button" class="btn '+(k===q.rem?'gold':'ghost')+'" aria-pressed="'+(k===q.rem)+'" data-action="rp-filter" data-id="'+k+'">'+v+'</button>').join('')+'</div>';}
+function rpHistory(pid,review=false){
+ const p=demoProfiles.find(p=>p.id===pid);if(!p)return;
+ rpHistoryPid=pid;
+ const exp=rpLatest(pid);
+ const lines=[...rpEvents].reverse().filter(x=>x.pid===pid).map(x=>'<div class="rp-log-row"><strong>'+esc(x.kind==='sent'?'Đã gửi khách · Tự xác nhận':x.type==='copy'?'Đã sao chép tin':'Đã chuyển nội dung sang bảng chia sẻ (mô phỏng)')+'</strong><p class="sub">'+rpDate(x.at)+'</p></div>');
+ popup(review?'Xác nhận đã gửi khách':'Lịch sử nhắc nợ · '+p.name,review?
+  '<p>Chỉ đánh dấu đã gửi khi anh thực sự gửi nội dung cho khách. Đây là thao tác mô phỏng, không gửi tin thật.</p><div class="rp-dlg-actions">'+btn('Quay lại','rp-history','ghost','data-id="'+pid+'"')+btn('Xác nhận thử','rp-sent','gold')+'</div>':
+  '<p>Đã nhắc nghĩa là đã xuất nội dung. Chỉ xác nhận riêng nếu đã gửi cho khách.</p><div class="rp-log">'+(lines.join('')||'<p class="sub rp-empty">Chưa có lần xuất nhắc nợ nào.</p>')+'</div>'+
+  (exp&&!rpEvents.some(x=>x.kind==='sent'&&x.exportId===exp.id)?'<div class="rp-dlg-actions">'+btn('Tôi đã gửi khách','rp-confirm-sent','ghost')+'</div>':''));
+}
+function rpRecord(pid,type){
+ rpEvents.push({id:crypto.randomUUID(),pid,kind:'export',type,at:Date.now()});rpPersist();
+ if(route==='reminder'&&demoClient===pid){const x=$('rp-reminder-state');if(x)x.innerHTML=rpProfile();}
+}
+function rpExport(type,pid=demoClient,allowRepeat=false){
+ const old=rpRecent(pid);
+ if(old&&!allowRepeat){rpPending={type,pid};popup('Khách đã được nhắc trong 24 giờ','<p>Lần xuất gần nhất: <strong>'+rpDate(old.at)+'</strong>.</p><p class="sub rp-note">Đây là dấu đã xuất nội dung, không phải xác nhận khách đã nhận.</p><div class="rp-dlg-actions">'+btn('Hủy','close','ghost')+btn('Vẫn nhắc lại','rp-repeat','gold')+'</div>');return;}
+ rpPending=null;
+ if(type==='share'){rpRecord(pid,type);popup('Đã xuất nhắc nợ mẫu','<p>Dấu <b>Đã nhắc</b> đã hiện trên hồ sơ và danh sách khách hàng. Bản thử không gửi tin.</p><div class="rp-dlg-actions">'+btn('Xem lịch sử','rp-history','ghost','data-id="'+pid+'"')+'</div>');return;}
+ const value=reminder.text;
+ const manual=()=>popup('Sao chép tin mẫu','<p class="sharecopy">'+esc(value)+'</p><p class="sub">Chưa sao chép tự động nên chưa ghi dấu nhắc.</p>');
+ if(!navigator.clipboard?.writeText){manual();return;}
+ navigator.clipboard.writeText(value).then(()=>{rpRecord(pid,'copy');popup('Đã sao chép','<p>Đã ghi dấu nhắc trong bản thử. Chưa gửi cho ai.</p><div class="rp-dlg-actions">'+btn('Xem lịch sử','rp-history','ghost','data-id="'+pid+'"')+'</div>');},manual);
+}
+function rpActions(a,b){
+ if(a==='rp-history'){rpHistory(b.dataset.id||demoClient);return true;}
+ if(a==='rp-confirm-sent'){rpHistory(rpHistoryPid,true);return true;}
+ if(a==='rp-sent'){
+  const exp=rpLatest(rpHistoryPid);
+  if(exp&&!rpEvents.some(x=>x.kind==='sent'&&x.exportId===exp.id)){rpEvents.push({id:crypto.randomUUID(),kind:'sent',pid:rpHistoryPid,exportId:exp.id,at:Date.now()});rpPersist();}
+  rpHistory(rpHistoryPid);return true;
+ }
+ if(a==='rp-filter'){const q=fLists[route];if(q){q.rem=b.dataset.id;render();const box=$('demo-filters');box.hidden=false;const control=$('app').querySelector('[data-action=list-filter]');control.setAttribute('aria-expanded','true');$('app').querySelector('[data-action=rp-filter][data-id="'+q.rem+'"]')?.focus();}return true;}
+ if(a==='rp-share'){rpExport('share');return true;}
+ if(a==='rp-repeat'){if(rpPending){const {type,pid}=rpPending;rpExport(type,pid,true);}return true;}
+ return false;
+}
+
 function demoListPage(){
  const customerMode=route==='customers',opts=fLists[route], scoped=customerMode?'khách hàng':'đơn hàng';
  const sorts=customerMode?{name:'Tên A–Z',debt:'Nợ cao nhất',new:'Có đơn mới'}:{new:'Mới nhất',old:'Cũ nhất',debt:'Nợ cao nhất',value:'Giá trị cao nhất'};
  const fName=({all:'Tất cả',open:'Còn nợ',paid:customerMode?'Không còn nợ':'Đã thanh toán'})[opts.status];
  return head(customerMode?'Khách hàng':'Đơn hàng',customerMode?'Tìm hồ sơ và xem số còn phải thu':'Tìm theo khách, mã hoặc nội dung đơn')+
- '<label class="f-search"><span class="caps">Tìm '+scoped+'</span><span class="f-searchbox">'+fSvg+'<input type="search" id="demo-q" aria-label="Tìm '+scoped+'" autocomplete="off" placeholder="'+(customerMode?'Tên khách hoặc số điện thoại':'Mã đơn, tên khách hoặc nội dung')+'" value="'+esc(opts.q)+'"><button type="button" class="btn ghost" aria-label="Xóa từ khóa" id="demo-clear" data-action="list-clear" '+(opts.q?'':'hidden')+'>×</button></span></label>'+
- '<div class="f-tools"><button type="button" class="btn ghost" data-action="list-filter" aria-expanded="false">Lọc <span class="f-badge '+(opts.status==='all'?'':'gold')+'">'+fName+'</span></button><label class="f-sort">Sắp xếp <select id="demo-sort" aria-label="Sắp xếp '+scoped+'">'+Object.entries(sorts).map(([k,v])=>'<option value="'+k+'" '+(opts.sort===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
- '<div class="sheet" id="demo-filters" hidden><p class="caps">Trạng thái</p><div class="f-opts">'+[['all','Tất cả'],['open','Còn nợ'],['paid',customerMode?'Không còn nợ':'Đã thanh toán']].map(([k,t])=>'<button class="btn '+(k===opts.status?'gold':'ghost')+'" type="button" aria-pressed="'+(k===opts.status)+'" data-action="list-status" data-id="'+k+'">'+t+'</button>').join('')+'</div></div>'+
+ '<label class="f-search"><span class="caps">Tìm '+scoped+'</span><span class="f-searchbox">'+fSvg+'<input type="search" id="demo-q" aria-label="Tìm '+scoped+'" autocomplete="off" placeholder="'+(customerMode?'Tên, số điện thoại hoặc mã đơn':'Mã đơn, tên khách hoặc nội dung')+'" value="'+esc(opts.q)+'"><button type="button" class="btn ghost" aria-label="Xóa từ khóa" id="demo-clear" data-action="list-clear" '+(opts.q?'':'hidden')+'>×</button></span></label>'+
+ '<div class="f-tools"><button type="button" class="btn ghost" data-action="list-filter" aria-expanded="false">Lọc <span class="f-badge '+(opts.status==='all'?'':'gold')+'">'+(customerMode&&opts.rem!=='any'?fName+' · '+rpFilterNames[opts.rem]:fName)+'</span></button><label class="f-sort">Sắp xếp <select id="demo-sort" aria-label="Sắp xếp '+scoped+'">'+Object.entries(sorts).map(([k,v])=>'<option value="'+k+'" '+(opts.sort===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
+ '<div class="sheet" id="demo-filters" hidden><p class="caps">Trạng thái</p><div class="f-opts">'+[['all','Tất cả'],['open','Còn nợ'],['paid',customerMode?'Không còn nợ':'Đã thanh toán']].map(([k,t])=>'<button class="btn '+(k===opts.status?'gold':'ghost')+'" type="button" aria-pressed="'+(k===opts.status)+'" data-action="list-status" data-id="'+k+'" >'+t+'</button>').join('')+'</div>'+(customerMode?rpFilter(opts):'')+'</div>'+
  '<div id="demo-results">'+demoListResults()+'</div><p class="footnote">Dữ liệu mẫu để thử thao tác. Không ghi vào sổ thật.</p>';
 }
 function demoListResults(){
@@ -77,9 +139,9 @@ function demoListResults(){
  const status=v=>opts.status==='all'||(opts.status==='open')===(v>0);
  let results;
  if(customerMode){
-  const found=demoProfiles.map(p=>{const os=demoOrdersFor(p.id);return {p,n:os.length,due:os.reduce((a,o)=>a+owed(o),0),date:os.map(o=>o.date).sort().at(-1)||''};}).filter(({p,due})=>status(due)&&fMatch([p.name,p.area],q,p.phone));
+  const found=demoProfiles.map(p=>{const os=demoOrdersFor(p.id);return {p,n:os.length,due:os.reduce((a,o)=>a+owed(o),0),date:os.map(o=>o.date).sort().at(-1)||''};}).filter(({p,due})=>status(due)&&(opts.rem==='any'||(opts.rem==='yes')===!!rpRecent(p.id))&&fMatch([p.name,p.area,...demoOrdersFor(p.id).flatMap(o=>[o.title,o.code])],q,p.phone));
   found.sort((a,b)=>opts.sort==='debt'?b.due-a.due:opts.sort==='new'?b.date.localeCompare(a.date):a.p.name.localeCompare(b.p.name,'vi'));
-  results=found.map(({p,n,due})=>'<button class="order" type="button" data-action="list-profile" data-id="'+p.id+'"><span class="row"><b class="itemname">'+esc(p.name)+'</b><span class="money-status '+(due?'':'settled')+'">'+(due?'Còn '+money(due):'Không còn nợ')+'</span></span><span class="orderstatus"><span class="sub">'+esc(p.phone)+' · '+esc(p.area)+'</span><span class="sub">'+n+' đơn ›</span></span></button>');
+  results=found.map(({p,n,due})=>'<article class="rp-row"><button class="rp-person" type="button" data-action="list-profile" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><span class="sub">'+n+' đơn · <strong class="rp-debt">'+money(due)+'</strong></span></button>'+rpStatus(p.id,due)+'</article>');
  }else{
   const found=allDemoOrders().filter(({p,o})=>status(owed(o))&&fMatch([o.code,o.title,p.name],q,p.phone));
   found.sort((a,b)=>opts.sort==='debt'?owed(b.o)-owed(a.o):opts.sort==='value'?total(b.o)-total(a.o):opts.sort==='old'?a.o.date.localeCompare(b.o.date):b.o.date.localeCompare(a.o.date));
@@ -122,7 +184,7 @@ function customer(){
  const open=orders.filter(o=>owed(o)>0), settled=orders.filter(o=>owed(o)===0);
  const rows=filter==='open'?open:filter==='paid'?settled:orders;
  return head(esc(demoCustomerName()),'Hồ sơ khách hàng','back-list','customer-tools')+(notice?'<p class="toast" role="status">'+esc(notice)+'</p>':'')+
- '<section class="card"><p class="caps">Còn phải thu</p><p class="balance">'+money(open.reduce((s,o)=>s+owed(o),0))+'</p><p class="sub">'+open.length+' đơn còn nợ</p><div class="quick">'+btn('Thu tiền','receipt','gold')+btn('Nhắc nợ','reminder')+'</div></section>'+
+ '<section class="card"><p class="caps">Còn phải thu</p><p class="balance">'+money(open.reduce((s,o)=>s+owed(o),0))+'</p><p class="sub">'+open.length+' đơn còn nợ</p><div class="quick">'+btn('Thu tiền','receipt','gold')+btn('Nhắc nợ','reminder')+'</div>'+rpProfile()+'</section>'+
  '<div class="section"><h2>Đơn hàng</h2><button class="small-link" type="button" data-action="statement">Xem thống kê ›</button></div><div class="tabs" role="group" aria-label="Lọc đơn">' +
  [['open','Còn nợ',open.length],['paid','Đã thanh toán',settled.length],['all','Tất cả',orders.length]].map(([k,t,n])=>'<button type="button" class="tab" aria-pressed="'+(k===filter)+'" data-action="filter" data-id="'+k+'">'+t+' <span>'+n+'</span></button>').join('')+'</div>'+
  rows.map(o=>'<button class="order" type="button" data-action="open-order" data-id="'+o.id+'"><span class="row"><b class="itemname">'+esc(o.title)+'</b><span class="amount">'+money(total(o))+'</span></span><span class="orderstatus"><span class="sub">'+esc(o.code)+' · '+vi(o.date)+'</span><span class="money-status '+(owed(o)?'':'settled')+'">'+(owed(o)?'Còn '+money(owed(o)):'Đã thanh toán')+'</span></span></button>').join('')+
@@ -150,12 +212,12 @@ function edit(){
  '<div class="sticky"><div class="main"><div class="caps">Tổng đơn sau sửa</div><div class="price" id="edit-total">'+money(total(draft))+'</div></div>'+btn('Lưu bản thử','save','gold save')+'</div>';
 }
 function go(r){route=r;render();window.scrollTo(0,r==='customer'?customerScroll:0);}
-function popup(title,body){$('infoTitle').textContent=title;$('infoBody').innerHTML=body;$('info').showModal();}
+function popup(title,body){$('infoTitle').textContent=title;$('infoBody').innerHTML=body;if(!$('info').open)$('info').showModal();}
 function demoOnly(which){const map={receipt:['Thu tiền','Mục này sẽ mở thao tác thu tiền của khách. Bản thử không ghi nhận khoản thu.'],reminder:['Nhắc nợ','Mục này sẽ mở tin nhắc nợ của khách. Bản thử không gửi tin hay xuất ảnh.'],statement:['Xem thống kê','Bản thử này tập trung vào hồ sơ khách, chi tiết đơn và sửa đơn.']};const [t,b]=map[which];popup(t,'<p>'+b+'</p>');}
 document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-action]');if(!el)return;
  const a=el.dataset.action,id=el.dataset.id;
- if(demoListClick(a,el)||onOperationalClick(a))return;
+ if(rpActions(a,el)||demoListClick(a,el)||onOperationalClick(a))return;
  if(a==='close')return $('info').close();
  if(a==='filter'){filter=id;return render();}
  if(a==='open-order'){selected=id;customerScroll=window.scrollY;notice='';return go('order');}
@@ -250,7 +312,7 @@ function opts(values,sel){return values.map(x=>'<option'+(x===sel?' selected':''
 function reminderPage(){
  const r=reminder;
  return head('Nhắc nợ',esc(demoCustomerName()),'back-customer','')+
- '<section class="card row"><div><p class="caps">Còn phải thu</p><div class="due">'+money(sumOwed())+'</div></div><span class="sub">Không tự gửi</span></section>'+
+ '<section class="card row"><div><p class="caps">Còn phải thu</p><div class="due">'+money(sumOwed())+'</div></div><span class="sub">Không tự gửi</span></section><div id="rp-reminder-state" class="card">'+rpProfile()+'</div>'+
  '<section class="card message"><div class="row"><h2>Nội dung tin nhắn</h2><span class="tag-chip">'+esc(r.style)+'</span></div><label class="field"><span class="visuallyhidden">Nội dung tin nhắn</span><textarea id="reminder-text" rows="5" data-reminder="text">'+esc(r.text)+'</textarea></label></section>'+
  '<section class="card attach"><label class="field"><b>Ảnh đính kèm</b><select aria-label="Ảnh đính kèm" data-reminder="attachment">'+opts(['Không kèm ảnh','Bảng cuộn','Bảng thống kê'],r.attachment)+'</select></label><div class="row" id="attachment-preview">'+renderAttachmentLine()+'</div></section>'+
  '<details class="fold" id="reminder-details"'+(r.details?' open':'')+'><summary><b>Tùy chỉnh</b><span class="sub">Mẫu tin, xưng hô, hạn, QR</span></summary><div class="fold-body"><div class="fields"><label class="field wide">Mẫu lời nhắc<select aria-label="Mẫu lời nhắc" data-reminder="style">'+opts(['Nhắc nhẹ nhàng','Nhắc khoản đã quá hạn'],r.style)+'</select></label><label class="field wide">Xưng hô<select aria-label="Xưng hô" data-reminder="salute">'+opts(['Anh/chị','Anh','Chị'],r.salute)+'</select></label><label class="field">Loại thời hạn<select aria-label="Loại thời hạn" data-reminder="deadlineKind">'+opts(['Hạn phản hồi','Hạn thanh toán'],r.deadlineKind)+'</select></label><label class="field">Ngày hẹn<input type="date" data-reminder="deadline" value="'+esc(r.deadline)+'"></label></div><label class="choice qrchoice"><input type="checkbox" data-reminder="qr" '+(r.qr?'checked':'')+'>Hiện tùy chọn QR trong bản thử</label></div></details>'+
@@ -289,12 +351,8 @@ function onOperationalClick(a){
   notice='Đã ghi thu '+money(full)+' trong bản thử.';go('customer');return true;
  }
  if(a==='reminder-photo'){reminderPhoto();return true;}
- if(a==='reminder-share'){popup('Xem trước chia sẻ','<p class="sharecopy">'+esc(reminder.text)+'</p><p class="sub">Ảnh: '+esc(reminder.attachment)+(reminder.qr?' · QR mẫu':'')+'. Bản thử không gửi tin ra ngoài.</p>');return true;}
- if(a==='reminder-copy'){
-  const text=reminder.text;
-  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>popup('Đã sao chép','<p>Đã sao chép tin nhắn mẫu. Chưa gửi cho ai.</p>'),()=>popup('Sao chép tin mẫu','<p class="sharecopy">'+esc(text)+'</p>'));
-  else popup('Sao chép tin mẫu','<p class="sharecopy">'+esc(text)+'</p>');return true;
- }
+ if(a==='reminder-share'){popup('Xem trước chia sẻ','<p class="sharecopy">'+esc(reminder.text)+'</p><p class="sub">Ảnh: '+esc(reminder.attachment)+(reminder.qr?' · QR mẫu':'')+'. Chưa ghi dấu khi chỉ xem trước.</p><div class="rp-dlg-actions">'+btn('Mô phỏng chia sẻ','rp-share','gold')+'</div>');return true;}
+ if(a==='reminder-copy'){rpExport('copy');return true;}
  return false;
 }
 function refreshReceipt(){
@@ -319,6 +377,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('toggle',e=>{if(e.target.id==='receipt-detail'&&receipt)receipt.detail=e.target.open;if(e.target.id==='reminder-details'&&reminder)reminder.details=e.target.open;},true);
 
+setInterval(()=>{if(route==='customers'&&$('demo-results')&&!$('demo-results').contains(document.activeElement))$('demo-results').innerHTML=demoListResults();},30000);
 route=demoMode==='don'?'orderlist':demoMode==='hoso'?'customer':'customers';render();
 </script>
 <style>
