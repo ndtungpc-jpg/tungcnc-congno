@@ -1,6 +1,6 @@
 (function(root){'use strict';
 if(!root.TG_ACCESS_MODE)return;
-let activeTab='devices',loading=false,review=null,choices={},page=0,presenceAt=0,verified=false,expiresAt=0,openingReview=false,manualSync=false,backupInProgress=false,managerRequest=0;
+let activeTab='devices',loading=false,review=null,choices={},page=0,presenceAt=0,verified=false,expiresAt=0,openingReview=false,manualSync=false,backupInProgress=false,managerRequest=0,reviewFileName='';
 const ctx=()=>root.tgDeviceSync;
 const reviewVisible=()=>Boolean(document.querySelector('#modal.open #tgAccessReview'));
 const keepReview=()=>openingReview||applyingReview||backupInProgress||reviewVisible();
@@ -57,7 +57,7 @@ root.reviewDeviceData=async function(){
  if(openingReview||applyingReview||backupInProgress)return;
  const {engine}=ctx();openingReview=true;
  modal('Đối chiếu trước đồng bộ','<section id="tgOpenReview"><p role="status">Đang đọc bản ghi trên máy và Cloud…</p><button class="btn" onclick="closeModal()">Đóng</button></section>');
- try{review=await engine.preview();RS.environment(review.snapshot);choices={};page=0;reviewBackup=null;backupVerified=false;initialStatus=RS.empty(review.snapshot)?await call('/api/sync/initial/status'):null;if(document.querySelector('#modal.open #tgOpenReview'))renderReview();else {review=null;engine.reviewing=false;}}
+ try{review=await engine.preview();RS.environment(review.snapshot);choices={};page=0;reviewBackup=null;reviewFileName='';backupVerified=false;initialStatus=RS.empty(review.snapshot)?await call('/api/sync/initial/status'):null;if(document.querySelector('#modal.open #tgOpenReview'))renderReview();else {review=null;engine.reviewing=false;}}
  catch(e){review=null;engine.reviewing=false;if(document.querySelector('#modal.open #tgOpenReview'))modal('Chưa mở được đối chiếu','<p role="alert">'+esc(message(e))+'</p><button class="btn" onclick="closeModal()">Đóng</button>');}finally{openingReview=false;}
 };
 function reviewTarget(){return TGSyncReview.choose(review.main,review.snapshot,review.review,choices);}
@@ -74,7 +74,7 @@ function renderReview(){
  ${!unresolved?`<h3>Dự kiến sau đối chiếu</h3>${summary(TGSyncCore.summary(target))}`:''}
  ${warnings.length?`<details><summary>${warnings.length} nhóm nghi trùng cần kiểm tra</summary>${warnings.map(w=>`<p><b>${esc(w.kind)}</b>: ${w.ids.map(id=>{const r=target[w.kind.startsWith('Đối tác')?'partners':w.kind.startsWith('Đơn')?'orders':'payments'].find(r=>r.id===id);return esc([r?.name||r?.code||r?.title||'Thanh toán',r?.date,typeof r?.amount==='number'?money(r.amount):''].filter(Boolean).join(' · '));}).join('; ')}</p>`).join('')}</details><label><input id="deviceDuplicateAck" type="checkbox"> Tôi đã kiểm tra các nhóm nghi trùng; giữ riêng các giao dịch.</label>`:''}
  <p>${backupVerified?'Đã đọc kiểm tra file sao lưu, nội dung khớp hai phía.':'Bước 1: Tải bản sao lưu hai phía. Bước 2: Chọn lại file vừa lưu để kiểm tra.'}</p>
- <p id="tgBackupStatus" role="status"></p><button id="tgBackupButton" class="btn device-main" onclick="backupDeviceReview()">Tải bản sao lưu an toàn</button>${reviewBackup?'<label class="field">Kiểm tra file sao lưu vừa lưu<input type="file" accept=".json,application/json" onchange="verifyDeviceReviewBackup(this.files[0])"></label>':''}
+ <p id="tgBackupStatus" role="status"></p><button id="tgBackupButton" class="btn device-main" onclick="backupDeviceReview()">Tải bản sao lưu an toàn</button>${reviewBackup?'<label class="field">Chọn lại tệp vừa lưu <strong>'+esc(reviewFileName)+'</strong><input type="file" accept=".json,application/json" onchange="verifyDeviceReviewBackup(this.files[0])"></label>':''}
  ${limit?'<p role="alert">'+esc(limit)+'</p>':''}${pendingApproval?'<p role="status">Luồng khởi tạo theo lô đã sẵn sàng. Chờ chủ xưởng xác nhận trước khi đưa dữ liệu thật lên Cloud.</p>':''}
  <label><input type="checkbox" id="deviceReviewAck"> Tôi xác nhận đúng sổ ${cloudLabel} và các lựa chọn; bản sao lưu đã lưu an toàn.</label>
  <button id="deviceReviewApply" class="btn primary device-main" ${!backupVerified||unresolved||limit||pendingApproval?'disabled aria-disabled="true"':''} onclick="applyDeviceReview()">${empty?'Khởi tạo sổ Cloud từ thiết bị này':'Áp dụng đối chiếu theo lô'}</button><button class="btn" onclick="cancelDeviceReview()">Hủy · Giữ nguyên</button></section>`);
@@ -91,8 +91,9 @@ root.backupDeviceReview=async()=>{
   const inbox=typeof readQuoteInbox==='function'?readQuoteInbox():[];
   const backup=await RS.backup(review,r.meta,inbox);
   if(!reviewVisible())return;
-  const result=await download('TungGiang_Backup_DoiSoat_'+today()+'.json',JSON.stringify(backup,null,2),'application/json');
-  if(result?.requested&&reviewVisible()){reviewBackup=backup;backupVerified=false;renderReview();}
+  const defaultName='DoiSoat_'+today()+'_'+backup.reconciliationSHA256.slice(0,8)+'.json';
+  const result=await download(defaultName,JSON.stringify(backup,null,2),'application/json');
+  if(result?.requested&&reviewVisible()){reviewBackup=backup;reviewFileName=result.name||defaultName;backupVerified=false;renderReview();}
   else if(status?.isConnected)status.textContent='Chưa yêu cầu lưu tệp. Anh có thể bấm tải lại.';
  }catch(e){reviewProblem(e);}finally{backupInProgress=false;if(button?.isConnected)button.disabled=false;}
 };
