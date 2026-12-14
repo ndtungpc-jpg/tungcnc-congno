@@ -51,7 +51,9 @@ root.uiQPConfirm=async event=>{
    const {meta}=await sync.store.read();
    if(meta?.enabled){
     if(!navigator.onLine||!meta.approved||meta.bootstrapPending||meta.conflict)throw Error('not-ready');
-    const remote=await sync.engine.call(meta,'/api/sync/status');
+    // Indexed production holds legacy routes; read only the indexed head, not a snapshot page.
+    const path=sync.engine.indexedRehearsal?'/api/sync/staged/snapshot-start':'/api/sync/status';
+    const remote=await sync.engine.call(meta,path);
     if(!Number.isSafeInteger(remote.sequence))throw Error('bad-sequence');
     if(!form.closest('#modal.open')||rows!==qpReview||qpOwner!==qpCustomer())return;
     if(remote.sequence!==meta.cursor){
