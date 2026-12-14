@@ -84,7 +84,7 @@ button.textbtn{background:none;color:var(--blue);border-color:transparent;min-he
 .demo-old-list{--r4-surface:var(--p);--r4-line:var(--line);--fg:var(--txt);overflow:visible;margin-top:9px}
 .demo-old-list .r4-heading{padding:5px 10px;gap:6px}.demo-old-list .r4-heading h2{font-size:18px}.demo-old-list .r4-open{border:0;border-radius:0;background:none;padding:0}.demo-old-list .r4-body button{padding:0;min-height:0}.demo-old-list .r4-actions>div{border-radius:8px}.demo-old-list .r4-actions summary::-webkit-details-marker{display:none}
 .demo-old-list .r4-status .rp-status{display:inline-flex;justify-content:center;width:106px;height:27px;min-height:27px;padding:1px 4px;font-size:11px}
-.demo-old-list .r4-order{min-height:54px;padding-block:4px}.demo-old-list .r4-order .r4-open{grid-template-columns:minmax(0,1fr) auto;min-height:44px;gap:6px}.demo-old-list .r4-order .r4-order-meta{display:flex;align-items:baseline;gap:4px;overflow:visible;font-size:11px}.demo-order-customer{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.demo-old-list .r4-order-meta time{white-space:nowrap;flex:none}.demo-old-list .r4-order-meta time::before{content:"·";margin-right:4px}.demo-old-list .r4-order .r4-money{max-width:105px}.demo-old-list .r4-money small{line-height:1.2;white-space:normal}
+.demo-old-list .r4-order{min-height:56px;padding-block:4px}.demo-old-list .r4-order .demo-order-main{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;min-height:46px;gap:6px;color:var(--txt)}.demo-order-main .demo-order-title{display:block;text-align:left;min-height:0;padding:0;color:inherit;background:none;border:0}.demo-order-title::after{content:"";position:absolute;inset:0}.demo-old-list .r4-order .r4-order-meta{display:flex;align-items:baseline;gap:5px;overflow:visible;font-size:11px}.demo-old-list .r4-body .demo-order-customer{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;min-height:24px;padding:2px 0;color:var(--blue);background:none;border:0;font-size:12px;font-weight:760;text-decoration:underline;text-underline-offset:2px;text-align:left}.demo-old-list .r4-order-meta time{white-space:nowrap;flex:none;color:var(--muted);font-weight:400}.demo-old-list .r4-order-meta time::before{content:"·";margin-right:4px}.demo-old-list .r4-order .r4-money{max-width:105px}.demo-old-list .r4-money small{line-height:1.2;white-space:normal}@media(max-width:355px){.demo-old-list .r4-order .demo-order-main{grid-template-columns:23px minmax(0,1fr) auto;gap:4px}.demo-order-main .r4-avatar{width:23px;height:29px}.demo-order-main .r4-avatar svg{width:17px;height:17px}.demo-old-list .r4-order-meta{gap:3px}}
 .demo-toolbar{position:relative;padding:7px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center;border-bottom:1px solid var(--line)}
 .demo-toolbar .f-searchbox{min-height:42px;border-radius:8px;gap:5px;padding:0 4px 0 7px}.demo-toolbar .f-searchbox svg{width:15px}.demo-toolbar .f-searchbox input{padding:8px 0}.demo-toolbar .f-searchbox input::placeholder{font-size:13px}.demo-toolbar .f-searchbox button{padding:3px 4px;min-height:34px}
 .demo-toolbar .btn{min-height:42px;padding:4px 7px;font-size:12px;white-space:nowrap}.demo-toolbar .btn[aria-expanded="true"],.demo-toolbar .demo-filter-active{color:var(--gold);border-color:var(--tone-60)}
@@ -127,7 +127,7 @@ const demoLedgers={
   {id:'E',code:'BG-MẪU-011',title:'Bộ diềm và phào nẹp phòng thờ',date:'2026-12-09',deadline:'',paid:1200000,note:'',items:[['Diềm và phào nẹp','bộ',0,0,1,1200000]]}
  ],receipts:[]}
 };
-let demoClient='an',demoFromOrders=false;
+let demoClient='an',demoFromOrders=false,demoProfileBack='customers';
 const demoCustomerName=()=>demoProfiles.find(x=>x.id===demoClient).name;
 const fLists={customers:{q:'',status:'all',sort:'new',rem:'any',late:'any'},orderlist:{q:'',status:'open',sort:'new'},suppliers:{q:'',status:'all',sort:'new',late:'any'}};
 let supplierDemo;
@@ -257,7 +257,7 @@ function demoListResults(){
   const found=allDemoOrders().filter(({p,o})=>status(owed(o))&&fMatch([o.code,o.title,p.name],q,p.phone));
   const key=x=>({id:x.o.id,name:x.p.name,date:x.o.date,value:total(x.o),debt:owed(x.o)});
   found.sort((a,b)=>fSortCmp(opts.sort,key(a),key(b)));
-  results=found.map(({p,o})=>'<article class="r4-row r4-order"><button class="r4-open" type="button" data-action="list-order" data-id="'+o.id+'" data-client="'+p.id+'"><span class="r4-body"><strong>'+esc(o.title)+'</strong><span class="r4-order-meta"><span class="demo-order-customer">'+esc(p.name)+'</span><time datetime="'+esc(o.date)+'">'+vi(o.date)+'</time></span></span><span class="r4-money"><b>'+money(total(o))+'</b><small>'+(owed(o)?'Còn nợ: '+money(owed(o)):'Đã thanh toán')+'</small></span></button>'+oldListMenu(o.code,btn('Chi tiết','list-order','ghost','data-id="'+o.id+'" data-client="'+p.id+'"')+btn('Mở hồ sơ','list-profile','ghost','data-id="'+p.id+'"'))+'</article>');
+  results=found.map(({p,o})=>'<article class="r4-row r4-order"><div class="demo-order-main">'+oldListIcon('file')+'<div class="r4-body"><button class="demo-order-title" type="button" data-action="list-order" data-id="'+o.id+'" data-client="'+p.id+'"><strong>'+esc(o.title)+'</strong></button><div class="r4-order-meta"><button class="demo-order-customer" type="button" aria-label="Mở hồ sơ '+esc(p.name)+'" title="'+esc(p.name)+'" data-action="list-profile" data-id="'+p.id+'">'+esc(p.name)+'</button><time datetime="'+esc(o.date)+'">'+vi(o.date)+'</time></div></div><span class="r4-money"><b>'+money(total(o))+'</b><small>'+(owed(o)?'Còn nợ: '+money(owed(o)):'Đã thanh toán')+'</small></span></div>'+oldListMenu(o.code,btn('Chi tiết','list-order','ghost','data-id="'+o.id+'" data-client="'+p.id+'"')+btn('Mở hồ sơ','list-profile','ghost','data-id="'+p.id+'"'))+'</article>');
  }
  return '<p class="r4-count f-found" role="status">'+results.length+' / '+(customerMode?demoProfiles.length:allDemoOrders().length)+' bản ghi</p>'+
  (results.length?'<div class="r4-rows">'+results.join('')+'</div>':'<p class="card muted f-note">Không thấy kết quả. Thử từ khóa khác hoặc chọn bộ lọc Tất cả.</p>');
@@ -269,7 +269,7 @@ function switchDemoClient(client){
 }
 function demoListClick(a, button){
  const opts=fLists[route];
- if(a==='back-list'){go('customers');return true;}
+ if(a==='back-list'){go(demoProfileBack);return true;}
  if(a==='list-sort'){
   const open=$('demo-sort-panel').hidden;
   if(open){$('demo-filters').hidden=true;$('app').querySelector('[data-action=list-filter]').setAttribute('aria-expanded','false');}
@@ -282,7 +282,7 @@ function demoListClick(a, button){
  if(a==='list-add'){popup('Thêm mới','<p>Bản thử tập trung vào thanh tìm kiếm, bộ lọc và sắp xếp; không tạo đơn hay hồ sơ thật.</p>');return true;}
  if(a==='list-status'||a==='list-late'){opts[a==='list-status'?'status':'late']=button.dataset.id;render();const t=$('app').querySelector('[data-action=list-filter]');t.setAttribute('aria-expanded','true');$('demo-filters').hidden=false;$('app').querySelector('[data-action="'+a+'"][data-id="'+button.dataset.id+'"]')?.focus();return true;}
  if(a==='list-clear'){opts.q='';$('demo-q').value='';button.hidden=true;$('demo-results').innerHTML=demoListResults();$('demo-q').focus();return true;}
- if(a==='list-profile'){switchDemoClient(button.dataset.id);demoFromOrders=false;go('customer');return true;}
+ if(a==='list-profile'){demoProfileBack=route==='orderlist'?'orderlist':'customers';switchDemoClient(button.dataset.id);demoFromOrders=false;go('customer');return true;}
  if(a==='list-order'){switchDemoClient(button.dataset.client);demoFromOrders=true;selected=button.dataset.id;go('order');return true;}
  return false;
 }
