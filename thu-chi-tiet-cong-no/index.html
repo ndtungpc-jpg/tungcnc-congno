@@ -124,13 +124,28 @@ function rpActions(a,b){
  return false;
 }
 
+
+const fSortGroups=customers=>[
+ ['Thời gian',[['new',customers?'Có đơn gần nhất':'Mới nhất'],['old',customers?'Lâu chưa có đơn':'Cũ nhất']]],
+ ['Tên khách hàng',[['name','Tên A–Z'],['nameDesc','Tên Z–A']]],
+ ['Giá trị đơn',[['value','Giá trị cao → thấp'],['valueAsc','Giá trị thấp → cao']]],
+ ['Còn nợ',[['debt','Nợ cao → thấp'],['debtAsc','Nợ thấp → cao']]]
+];
+const fSortCmp=(key,a,b)=>{
+ const name=a.name.localeCompare(b.name,'vi'),cmp={
+  new:b.date.localeCompare(a.date),old:a.date.localeCompare(b.date),
+  name,nameDesc:-name,value:b.value-a.value,valueAsc:a.value-b.value,debt:b.debt-a.debt,debtAsc:a.debt-b.debt
+ };
+ return (cmp[key]??0)||name||String(a.id).localeCompare(String(b.id));
+};
+const fSortOptions=(customerMode,active)=>fSortGroups(customerMode).map(([label,list])=>'<optgroup label="'+label+'">'+list.map(([key,title])=>'<option value="'+key+'" '+(active===key?'selected':'')+'>'+title+'</option>').join('')+'</optgroup>').join('');
+
 function demoListPage(){
  const customerMode=route==='customers',opts=fLists[route], scoped=customerMode?'khách hàng':'đơn hàng';
- const sorts=customerMode?{name:'Tên A–Z',debt:'Nợ cao nhất',new:'Có đơn mới'}:{new:'Mới nhất',old:'Cũ nhất',debt:'Nợ cao nhất',value:'Giá trị cao nhất'};
  const fName=({all:'Tất cả',open:'Còn nợ',paid:customerMode?'Không còn nợ':'Đã thanh toán'})[opts.status];
  return head(customerMode?'Khách hàng':'Đơn hàng',customerMode?'Tìm hồ sơ và xem số còn phải thu':'Tìm theo khách, mã hoặc nội dung đơn')+
  '<label class="f-search"><span class="caps">Tìm '+scoped+'</span><span class="f-searchbox">'+fSvg+'<input type="search" id="demo-q" aria-label="Tìm '+scoped+'" autocomplete="off" placeholder="'+(customerMode?'Tên, số điện thoại hoặc mã đơn':'Mã đơn, tên khách hoặc nội dung')+'" value="'+esc(opts.q)+'"><button type="button" class="btn ghost" aria-label="Xóa từ khóa" id="demo-clear" data-action="list-clear" '+(opts.q?'':'hidden')+'>×</button></span></label>'+
- '<div class="f-tools"><button type="button" class="btn ghost" data-action="list-filter" aria-expanded="false">Lọc <span class="f-badge '+(opts.status==='all'?'':'gold')+'">'+(customerMode&&opts.rem!=='any'?fName+' · '+rpFilterNames[opts.rem]:fName)+'</span></button><label class="f-sort">Sắp xếp <select id="demo-sort" aria-label="Sắp xếp '+scoped+'">'+Object.entries(sorts).map(([k,v])=>'<option value="'+k+'" '+(opts.sort===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
+ '<div class="f-tools"><button type="button" class="btn ghost" data-action="list-filter" aria-expanded="false">Lọc <span class="f-badge '+(opts.status==='all'?'':'gold')+'">'+(customerMode&&opts.rem!=='any'?fName+' · '+rpFilterNames[opts.rem]:fName)+'</span></button><label class="f-sort">Sắp xếp <select id="demo-sort" aria-label="Sắp xếp '+scoped+'">'+fSortOptions(customerMode,opts.sort)+'</select></label></div>'+
  '<div class="sheet" id="demo-filters" hidden><p class="caps">Trạng thái</p><div class="f-opts">'+[['all','Tất cả'],['open','Còn nợ'],['paid',customerMode?'Không còn nợ':'Đã thanh toán']].map(([k,t])=>'<button class="btn '+(k===opts.status?'gold':'ghost')+'" type="button" aria-pressed="'+(k===opts.status)+'" data-action="list-status" data-id="'+k+'" >'+t+'</button>').join('')+'</div>'+(customerMode?rpFilter(opts):'')+'</div>'+
  '<div id="demo-results">'+demoListResults()+'</div><p class="footnote">Dữ liệu mẫu để thử thao tác. Không ghi vào sổ thật.</p>';
 }
@@ -139,12 +154,13 @@ function demoListResults(){
  const status=v=>opts.status==='all'||(opts.status==='open')===(v>0);
  let results;
  if(customerMode){
-  const found=demoProfiles.map(p=>{const os=demoOrdersFor(p.id);return {p,n:os.length,due:os.reduce((a,o)=>a+owed(o),0),date:os.map(o=>o.date).sort().at(-1)||''};}).filter(({p,due})=>status(due)&&(opts.rem==='any'||(opts.rem==='yes')===!!rpRecent(p.id))&&fMatch([p.name,p.area,...demoOrdersFor(p.id).flatMap(o=>[o.title,o.code])],q,p.phone));
-  found.sort((a,b)=>opts.sort==='debt'?b.due-a.due:opts.sort==='new'?b.date.localeCompare(a.date):a.p.name.localeCompare(b.p.name,'vi'));
-  results=found.map(({p,n,due})=>'<article class="rp-row"><button class="rp-person" type="button" data-action="list-profile" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><span class="sub">'+n+' đơn · <strong class="rp-debt">'+money(due)+'</strong></span></button>'+rpStatus(p.id,due)+'</article>');
+  const found=demoProfiles.map(p=>{const os=demoOrdersFor(p.id);return {p,id:p.id,name:p.name,n:os.length,debt:os.reduce((a,o)=>a+owed(o),0),value:os.reduce((a,o)=>a+total(o),0),date:os.map(o=>o.date).sort().at(-1)||''};}).filter(({p,debt})=>status(debt)&&(opts.rem==='any'||(opts.rem==='yes')===!!rpRecent(p.id))&&fMatch([p.name,p.area,...demoOrdersFor(p.id).flatMap(o=>[o.title,o.code])],q,p.phone));
+  found.sort((a,b)=>fSortCmp(opts.sort,a,b));
+  results=found.map(({p,n,debt:due})=>'<article class="rp-row"><button class="rp-person" type="button" data-action="list-profile" data-id="'+p.id+'"><b>'+esc(p.name)+'</b><span class="sub">'+n+' đơn · <strong class="rp-debt">'+money(due)+'</strong></span></button>'+rpStatus(p.id,due)+'</article>');
  }else{
   const found=allDemoOrders().filter(({p,o})=>status(owed(o))&&fMatch([o.code,o.title,p.name],q,p.phone));
-  found.sort((a,b)=>opts.sort==='debt'?owed(b.o)-owed(a.o):opts.sort==='value'?total(b.o)-total(a.o):opts.sort==='old'?a.o.date.localeCompare(b.o.date):b.o.date.localeCompare(a.o.date));
+  const key=x=>({id:x.o.id,name:x.p.name,date:x.o.date,value:total(x.o),debt:owed(x.o)});
+  found.sort((a,b)=>fSortCmp(opts.sort,key(a),key(b)));
   results=found.map(({p,o})=>'<button class="order" type="button" data-action="list-order" data-id="'+o.id+'" data-client="'+p.id+'"><span class="row"><b class="itemname">'+esc(o.title)+'</b><span class="amount">'+money(total(o))+'</span></span><span class="sub">'+esc(o.code)+' · '+esc(p.name)+'</span><span class="orderstatus"><span class="sub">'+vi(o.date)+'</span><span class="money-status '+(owed(o)?'':'settled')+'">'+(owed(o)?'Còn '+money(owed(o)):'Đã thanh toán')+'</span></span></button>');
  }
  return '<p class="sub f-found" role="status">'+results.length+(customerMode?' khách hàng':' đơn hàng')+'</p>'+
