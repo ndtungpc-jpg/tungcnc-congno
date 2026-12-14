@@ -650,7 +650,7 @@ document.addEventListener('click',e=>{
   modal('Xem trước khôi phục','<p><b>'+esc(trashName(item)||'Bản ghi')+'</b></p><p>'+esc(trashKinds[item.kind]||'')+(item.record.amount==null?'':' · '+money(item.record.amount))+'</p><p>Khoản phải thu hoặc phải trả sẽ được tính lại theo sổ.</p><div class="foot">'+btn('Quay lại','closeModal()')+'<button type="button" class="btn primary" data-tg-restore-yes="'+esc(item.id)+'">Xác nhận khôi phục</button></div>');
  }
  const yes=e.target.closest('[data-tg-restore-yes]');
- if(yes){const tid=yes.dataset.tgRestore;if(closeModal(true)!==false)void restoreTrash(tid,true)}
+ if(yes){const tid=yes.dataset.tgRestoreYes;if(closeModal(true)!==false)void restoreTrash(tid,true)}
 });
 if(review){
  const renderBeforeReview=render;
