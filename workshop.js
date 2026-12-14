@@ -36,8 +36,18 @@ async function submitSupplierOrder(e){e.preventDefault();if(saving||!ready)retur
 const customerOrderFilters=new Map();
 function setCustomerOrderFilter(pid,value){if(!['open','paid','all'].includes(value))return;customerOrderFilters.set(pid,value);render();}
 function customerOrdersView(pid,orders){
- const selected=customerOrderFilters.get(pid)||'open',rows=orders.filter(o=>selected==='all'||(selected==='open'?balance(o)>0:!o.cancelled&&balance(o)<=0));
- return `<section class="customer-orders"><h3>Đơn hàng</h3><div class="r4-debt-tabs r4-order-tabs" role="group" aria-label="Đơn hàng của khách">${[['open','Còn nợ'],['paid','Đã thanh toán'],['all','Tất cả']].map(([key,label])=>`<button type="button" aria-pressed="${selected===key}" class="${selected===key?'active':''}" onclick="setCustomerOrderFilter('${jsid(pid)}','${key}')">${label}</button>`).join('')}</div>${globalThis.uiQPCustomerTools?.(pid,rows)||''}<div class="customer-order-cards">${rows.map(o=>{const card=`<button type="button" class="customer-order-card" onclick="viewOrderDetails('${jsid(o.id)}')"><span><strong>${esc(o.title||o.code||'Đơn hàng')}</strong><small>${esc(o.code||'Chưa có mã')} · ${o.created?date(o.created):'Chưa rõ ngày'}${o.cancelled?' · Đã hủy':''}</small></span><span class="customer-order-money"><b>${money(o.amount)}</b><small>${o.cancelled?'Đã hủy':balance(o)>0?'Còn nợ '+money(balance(o)):'Đã thanh toán'}</small></span></button>`;return globalThis.uiQPCustomerCard?.(pid,o,card)||card;}).join('')||'<p>Không có đơn hàng phù hợp.</p>'}</div></section>`;
+ const selected=customerOrderFilters.get(pid)||'open',mode=globalThis.uiQPActive?.(pid), labels={open:'Còn nợ',paid:'Đã thanh toán',all:'Tất cả'};
+ const unpaid=orders.filter(o=>!o.cancelled&&balance(o)>0);
+ const rows=mode?unpaid:orders.filter(o=>selected==='all'||(selected==='open'?(!o.cancelled&&balance(o)>0):!o.cancelled&&balance(o)<=0));
+ const bar=mode?'<div class="customer-list-bar"><strong>Tích các đơn đã thanh toán</strong><button type="button" class="btn" onclick="uiQPCancel()">Hủy chọn</button></div>':
+  `<div class="customer-list-bar"><details class="customer-list-filter"><summary aria-label="Lọc đơn hàng: ${labels[selected]}">${labels[selected]} <span aria-hidden="true">▾</span></summary><div class="customer-list-filter-menu">${Object.entries(labels).map(([key,label])=>`<button type="button" aria-pressed="${selected===key}" onclick="setCustomerOrderFilter('${jsid(pid)}','${key}')">${label}</button>`).join('')}</div></details>${unpaid.length&&selected!=='paid'?'<button type="button" class="btn" onclick="uiQPStart()" aria-label="Chọn đơn đã thanh toán">Chọn đơn</button>':''}</div>`;
+ return `<section class="customer-orders${mode?' customer-orders-selecting':''}"><h3>Đơn hàng</h3>${bar}<div class="customer-order-cards">${rows.map(o=>{
+  const remaining=balance(o),sum=o.cancelled||remaining<=0?o.amount:remaining;
+  const note=o.cancelled?'Đã hủy':remaining<=0?'Đã thanh toán':remaining<o.amount?'Tổng '+money(o.amount):(!mode&&selected==='all'?'Còn nợ':'');
+  const code=o.code&&!/^XL-AM-month-/i.test(o.code)?o.code:'';
+  const summary=`<span class="customer-order-title"><strong>${esc(o.title||code||'Đơn hàng')}</strong><small>${o.created?date(o.created):'Chưa rõ ngày'}${code?' · '+esc(code):''}</small></span><span class="customer-order-money"><b>${money(sum)}</b>${note?`<small>${esc(note)}</small>`:''}</span>`;
+  const card=`<button type="button" class="customer-order-card" onclick="viewOrderDetails('${jsid(o.id)}')">${summary}</button>`;
+  return globalThis.uiQPCustomerCard?.(pid,o,card,summary)||card;}).join('')||'<p>Không có đơn hàng phù hợp.</p>'}</div>${globalThis.uiQPCustomerTools?.(pid)||''}</section>`;
 }
 const supplierProfileTabs=new Map();
 function supplierProfileTab(pid,value){if(!['invoices','payments'].includes(value))return;supplierProfileTabs.set(pid,value);render()}
