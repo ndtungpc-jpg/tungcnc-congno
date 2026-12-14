@@ -611,6 +611,19 @@ body.ui-r4 .ov11-header-actions #headerSync{order:2;flex-shrink:0}
 .tg-recovery-row>strong{display:block}.tg-recovery-row>p{margin:5px 0 9px;font-size:.875rem}.tg-recovery-actions{display:flex;gap:6px;flex-wrap:wrap}.tg-recovery-actions button{min-height:42px}
 .tg-recovery .tg-recovery-nav,.tg-profile-menu{display:grid;gap:8px}.tg-profile-menu h3{margin:8px 0 0}.tg-profile-menu button{text-align:left}
 .tg-data .tg-recovery-entry{margin-top:8px}.tg-recovery details{padding-top:12px}
+.tg-profile .tg-profile-list{margin-top:0;padding:0;min-width:0}.tg-profile .tg-profile-list .tg-profile-tabs{gap:0;border-bottom:1px solid var(--border);padding-inline:10px}
+.tg-profile .tg-profile-list .tg-profile-tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);font-weight:600;border-bottom:3px solid transparent}
+.tg-profile .tg-profile-list .tg-profile-tabs button[aria-pressed=true]{background:transparent;color:var(--fg);border-bottom-color:var(--accent);font-weight:750}
+.tg-profile .tg-profile-list .customer-payments{border:0;margin:0;padding:8px 10px;background:transparent;box-shadow:none}.tg-profile .tg-profile-list .customer-payments h3{font-size:.84rem;color:var(--muted);font-weight:500;margin:2px 0 4px}
+.tg-profile .customer-list-bar{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px 9px;border-bottom:1px solid var(--border);min-height:48px;font-size:.87rem}
+.tg-profile .customer-list-bar .btn,.tg-profile .customer-list-filter summary{font:inherit;font-weight:650;padding:6px 9px;min-height:36px}
+.tg-profile .customer-list-filter{position:relative}.tg-profile .customer-list-filter summary{display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--border);border-radius:8px}.tg-profile .customer-list-filter summary::-webkit-details-marker{display:none}
+.tg-profile .customer-list-filter-menu{position:absolute;z-index:4;top:calc(100% + 4px);left:0;min-width:146px;padding:4px;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 5px 14px #0002}
+.tg-profile .customer-list-filter-menu button{display:block;text-align:left;white-space:nowrap;width:100%;padding:8px;border:0;color:var(--fg);background:transparent}.tg-profile .customer-list-filter-menu button[aria-pressed=true]{font-weight:750}
+.tg-profile .customer-order-cards{padding:0 9px;gap:0}.tg-profile .customer-order-card{all:unset;box-sizing:border-box;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:8px 2px;min-height:53px;border-bottom:1px solid var(--border);cursor:pointer}.tg-profile .customer-order-card:last-child{border-bottom:0}
+.tg-profile .customer-order-card:focus-visible,.tg-profile .customer-order-card:focus-within{outline:2px solid var(--accent);outline-offset:-2px}.tg-profile .customer-order-title{min-width:0}.tg-profile .customer-order-title strong{overflow-wrap:anywhere;font-size:.9rem}.tg-profile .customer-order-title small,.tg-profile .customer-order-money small{font-size:.75rem;line-height:1.3}.tg-profile .customer-order-money{min-width:0;text-align:right}.tg-profile .customer-order-money b{font-size:.9rem;white-space:nowrap}
+.tg-profile .qp-row.customer-order-card{grid-template-columns:23px minmax(0,1fr) auto}.tg-profile .qp-row input{width:19px;height:19px;min-height:0;margin:0;accent-color:var(--accent)}
+.tg-profile .qp-tools{position:sticky;bottom:calc(56px + env(safe-area-inset-bottom));z-index:3;margin:0;padding:7px 9px;background:var(--panel);border-width:1px 0 0;border-radius:0 0 12px 12px;flex-wrap:nowrap;gap:5px}.tg-profile .qp-tools .btn{padding:5px 11px;min-height:36px}.tg-profile .qp-summary{font-size:.86rem;min-width:0;overflow-wrap:anywhere}
 </style><script>(function(){
 'use strict';
 function currentSyncLabel(){
@@ -658,6 +671,7 @@ const beforeOpenCustomer=openCustomer;
 openCustomer=function(pid,...args){if(pid!==selectedCustomer||current!=='customer-detail')customerPanels.delete(pid);return beforeOpenCustomer(pid,...args);};
 window.tgCustomerPanel=function(pid,key){
  if(current!=='customer-detail'||selectedCustomer!==pid||!['orders','payments'].includes(key))return;
+ if(key==='payments')window.uiQPLeave?.(pid);
  customerPanels.set(pid,key);render();document.querySelector('.tg-profile-tabs [aria-pressed=true]')?.focus({preventScroll:true});
 };
 function customerAction(label,handler){return btn(label,'closeModal(true);'+handler);}
@@ -674,15 +688,15 @@ const beforeCustomerDetail=customerDetailView;
 customerDetailView=function(pid){
  const p=partner(pid);if(!p||p.type!=='customer')return beforeCustomerDetail(pid);
  const k="'"+jsid(pid)+"'", orders=state.orders.filter(o=>o.partnerId===pid), view=customerPanels.get(pid)||'orders';
- const tabs=[['orders','Đơn hàng'],['payments','Lịch sử thu tiền']].map(([key,title])=>'<button type="button" class="btn" aria-pressed="'+(view===key)+'" onclick="tgCustomerPanel('+k+',\''+key+'\')">'+title+'</button>').join('');
+ const tabs=[['orders','Đơn hàng'],['payments','Lịch sử thu']].map(([key,title])=>'<button type="button" class="btn" aria-pressed="'+(view===key)+'" onclick="tgCustomerPanel('+k+',\''+key+'\')">'+title+'</button>').join('');
  return '<div class="tg-profile"><section class="panel"><button type="button" class="tg-profile-back" onclick="tab(\'customers\')">‹ Khách hàng</button>'+
  '<div class="tg-profile-head"><div><h2>'+esc(p.name)+'</h2><div class="muted">'+([p.phone,p.address].filter(Boolean).map(esc).join(' · ')||'Chưa cập nhật liên hệ')+'</div>'+reminderStatusBadge(pid)+'</div>'+
  '<button type="button" class="btn tg-profile-more-btn" aria-label="Tùy chọn khách hàng" onclick="tgCustomerMenu('+k+')">⋯</button></div>'+
  '<div class="tg-profile-debt"><span>Còn phải thu</span><strong>'+money(orders.reduce((n,o)=>n+balance(o),0))+'</strong></div>'+
  '<div class="tg-profile-actions"><button type="button" class="btn primary" onclick="formMultiPaymentFor('+k+')">Thu tiền</button>'+
  btn('Nhắc nợ','sendDebtReminder('+k+')')+'</div></section>'+
- '<div class="tg-profile-tabs" role="group" aria-label="Chi tiết khách hàng">'+tabs+'</div>'+
- (view==='payments'?customerPaymentsView(pid):'<section class="panel">'+customerOrdersView(pid,orders)+'</section>')+'</div>';
+ '<section class="panel tg-profile-list"><div class="tg-profile-tabs" role="group" aria-label="Danh sách trong hồ sơ khách hàng">'+tabs+'</div>'+
+ (view==='payments'?customerPaymentsView(pid):customerOrdersView(pid,orders))+'</section></div>';
 };
 function recoveryTime(at){
  const d=new Date(at);return Number.isFinite(d.getTime())&&at?d.toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}):'Chưa rõ thời điểm';
