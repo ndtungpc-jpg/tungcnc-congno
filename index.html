@@ -775,7 +775,7 @@ document.addEventListener('click',e=>{
 })();
 </script><script>init().then(()=>render()).catch(err=>{document.getElementById('content').innerHTML='<p>Không thể khởi động ứng dụng: '+esc(err.message)+'</p><button class="btn" data-integrity-readonly onclick="showIntegrityReport()">Kiểm tra toàn vẹn dữ liệu</button><button class="btn" data-integrity-readonly onclick="exportIntegrityReport()">Xuất báo cáo đối soát</button>';console.error(err)});</script><script>
 let waitingAppWorker=null;
-const APP_VERSION='2.5.1';
+const APP_VERSION='2.5.2';
 let remoteAppVersion=null;
 let versionCheckBusy=false;
 async function checkAppVersion(){
