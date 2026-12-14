@@ -8,6 +8,7 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,6vw,30px);line-height:1.14}h2{font-s
 .card,.sheet{background:var(--p);border:1px solid var(--line);border-radius:13px;padding:14px;margin:0 0 10px}.balance{font-size:clamp(26px,8vw,36px);font-weight:810;letter-spacing:-.7px;line-height:1.25;color:var(--gold);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.caps{font-size:12px;font-weight:680;color:var(--muted)}.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:9px}.legend strong{display:block;font-size:15px;margin-top:3px}.section{margin:16px 0 9px;display:flex;justify-content:space-between;align-items:center;gap:6px}.tabs{display:grid;grid-template-columns:1fr 1.18fr .85fr;gap:4px;background:#191e26;padding:4px;border:1px solid var(--line);border-radius:10px;margin-bottom:9px}.tab{color:var(--muted);border:1px solid transparent;border-radius:7px;background:none;padding:4px 2px;font-weight:720;font-size:12px;white-space:nowrap}.tab[aria-pressed=true]{background:#342b1c;border-color:#775f36;color:#ffe3a8}.tab span{font-size:10px;margin-left:3px}.order{width:100%;text-align:left;color:var(--txt);background:var(--p);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;display:block}.order .row{align-items:flex-start}.itemname{min-width:0;overflow-wrap:anywhere}.order .itemname{font-size:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.38}.amount{white-space:nowrap;font-weight:780;font-size:14px;font-variant-numeric:tabular-nums}.orderstatus{display:flex;gap:7px;justify-content:space-between;align-items:baseline;margin-top:6px}.money-status{font-weight:680;font-size:12px;color:var(--gold);white-space:nowrap}.money-status.settled{color:var(--lime)}.fold{border:1px solid var(--line);border-radius:10px;background:#1b2029;margin-bottom:7px}.fold summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:45px;padding:8px 10px}.fold summary::-webkit-details-marker{display:none}.fold summary:before{content:'›';color:var(--muted);font-size:20px;line-height:1;flex:none}.fold[open] summary:before{transform:rotate(90deg)}.fold summary b:first-of-type{flex:1;overflow-wrap:anywhere;font-size:13px}.fold-body{padding:0 12px 12px;font-size:13px;color:var(--muted);line-height:1.56}.fold-body p+p{margin-top:3px}.small-link{border:0;color:var(--blue);font-weight:720;background:none;padding:6px 3px;font-size:12px}.footnote{margin:13px 0;color:var(--muted);font-size:12px;line-height:1.45}.sticky{position:fixed;z-index:2;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,680px);border-top:1px solid var(--line);background:#181d25;padding:9px 14px calc(9px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px}.sticky .main{flex:1}.sticky .save{min-width:114px}.sticky .price{color:var(--gold);font-size:16px;font-weight:790;white-space:nowrap}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}.field{font-size:12px;display:grid;gap:4px;min-width:0}.field.wide{grid-column:1/-1}.field input,.field textarea{color:var(--txt);min-width:0;width:100%;min-height:42px;background:#262d38;border:1px solid #475166;border-radius:8px;padding:7px 8px;font-size:16px}.field input[readonly]{opacity:.9}.note{margin:5px 0;min-height:1.3em;color:var(--red);font-size:12px}.toast{color:#b9e7c8;background:#253a32;border:1px solid #476450;padding:8px 10px;border-radius:8px;font-size:13px;margin:8px 0}
 dialog{width:min(calc(100% - 28px),435px);color:var(--txt);border:1px solid var(--line);background:var(--p);border-radius:12px;padding:14px}dialog::backdrop{background:#06070ac2}.dlg-body{margin-top:12px}.dlg-body p{line-height:1.5;font-size:14px;margin:7px 0}.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.actions button{flex:1}
 @media(max-width:350px){.tabs .tab{font-size:11px}.amount{font-size:12px}.orderstatus .sub{font-size:10px}.money-status{font-size:11px}.sticky .save{min-width:89px}}
+button.textbtn{background:none;color:var(--blue);border-color:transparent;min-height:36px;padding:4px 6px}.field select{font:inherit;min-width:0;color:var(--txt);background:#262d38;border:1px solid #475166;border-radius:8px;padding:7px;min-height:42px;width:100%;font-size:16px}.due{font-size:23px;font-weight:800;color:var(--gold);margin-top:2px}.payfields{margin-top:0}.payfields input{font-size:23px;font-weight:720}.choice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}.choice input{width:17px;height:17px;accent-color:var(--gold)}.choice strong,.choice small{display:block;overflow-wrap:anywhere}.choice small{color:var(--muted);margin-top:2px}.choice b{font-size:12px;white-space:nowrap}.qrchoice{grid-template-columns:auto 1fr;margin-top:9px;justify-content:start}.tag-chip{border-radius:5px;padding:4px 6px;font-size:10px;color:var(--gold);background:#3a301f;white-space:nowrap}.message textarea{margin-top:9px;line-height:1.5;resize:vertical}.attach .row{margin-top:6px}.visuallyhidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.sharecopy{white-space:pre-wrap;overflow-wrap:anywhere}.paypreview{background:#f4f3ef;color:#232524;border-radius:8px;padding:13px}.paypreview p{border-top:1px solid #ccc;padding:7px 0;margin:0}.paypreview p:first-of-type{margin-top:7px}.sticky .sub{font-size:11px}.mini-notice{margin-top:13px}
 </style></head>
 <body><main class="shell"><header class="brand"><span>TÙNG GIANG CNC</span><span class="badge">BẢN THỬ · DỮ LIỆU MẪU</span></header><div id="app"></div></main>
 <dialog id="info" aria-labelledby="infoTitle"><div class="row"><h2 id="infoTitle"></h2><button type="button" class="btn ghost" data-action="close" aria-label="Đóng">×</button></div><div id="infoBody" class="dlg-body"></div></dialog>
@@ -30,18 +31,18 @@ function btn(label,act,cl='',extra=''){return '<button type="button" class="btn 
 function head(title,sub,back,menu){return '<div class="head">'+(back?btn('‹',back,'back ghost','aria-label="Quay lại"'):'')+'<div class="lead"><h1>'+title+'</h1><p class="sub">'+sub+'</p></div>'+(menu?btn('⋯',menu,'more ghost','aria-label="Tùy chọn"'):'')+'</div>';}
 function render(){
  const current=orders.find(o=>o.id===selected);
- $('app').innerHTML=route==='customer'?customer():route==='order'?detail(current):edit();
+ $('app').innerHTML=route==='customer'?customer():route==='order'?detail(current):route==='edit'?edit():route==='receipt'?receiptPage():route==='receipt-review'?receiptReview():reminderPage();
 }
 function customer(){
  const open=orders.filter(o=>owed(o)>0), settled=orders.filter(o=>owed(o)===0);
  const rows=filter==='open'?open:filter==='paid'?settled:orders;
- return head('Khách mẫu An','Hồ sơ khách hàng','','customer-tools')+
+ return head('Khách mẫu An','Hồ sơ khách hàng','','customer-tools')+(notice?'<p class="toast" role="status">'+esc(notice)+'</p>':'')+
  '<section class="card"><p class="caps">Còn phải thu</p><p class="balance">'+money(open.reduce((s,o)=>s+owed(o),0))+'</p><p class="sub">'+open.length+' đơn còn nợ</p><div class="quick">'+btn('Thu tiền','receipt','gold')+btn('Nhắc nợ','reminder')+'</div></section>'+
  '<div class="section"><h2>Đơn hàng</h2><button class="small-link" type="button" data-action="statement">Xem thống kê ›</button></div><div class="tabs" role="group" aria-label="Lọc đơn">' +
  [['open','Còn nợ',open.length],['paid','Đã thanh toán',settled.length],['all','Tất cả',orders.length]].map(([k,t,n])=>'<button type="button" class="tab" aria-pressed="'+(k===filter)+'" data-action="filter" data-id="'+k+'">'+t+' <span>'+n+'</span></button>').join('')+'</div>'+
  rows.map(o=>'<button class="order" type="button" data-action="open-order" data-id="'+o.id+'"><span class="row"><b class="itemname">'+esc(o.title)+'</b><span class="amount">'+money(total(o))+'</span></span><span class="orderstatus"><span class="sub">'+esc(o.code)+' · '+vi(o.date)+'</span><span class="money-status '+(owed(o)?'':'settled')+'">'+(owed(o)?'Còn '+money(owed(o)):'Đã thanh toán')+'</span></span></button>').join('')+
  (rows.length?'':'<p class="card muted">Không có đơn phù hợp.</p>')+
- '<details class="fold"><summary><b>Lịch sử thu tiền</b><span class="sub">'+orders.filter(o=>o.paid).length+' khoản mẫu</span></summary><div class="fold-body">'+orders.filter(o=>o.paid).map(o=>'<div class="row"><span>'+esc(o.code)+'</span><b>'+money(o.paid)+'</b></div>').join('')+'</div></details><p class="footnote">Bản thử chỉ minh họa bố cục và thao tác. Không kết nối sổ Công Nợ thật.</p>';
+ receiptHistory()+'<p class="footnote">Bản thử chỉ minh họa bố cục và thao tác. Không kết nối sổ Công Nợ thật.</p>';
 }
 function detail(o){
  return head('Chi tiết đơn','Khách mẫu An · '+esc(o.code),'back-customer','order-tools')+
@@ -69,6 +70,7 @@ function demoOnly(which){const map={receipt:['Thu tiền','Mục này sẽ mở 
 document.addEventListener('click',e=>{
  const el=e.target.closest('button[data-action]');if(!el)return;
  const a=el.dataset.action,id=el.dataset.id;
+ if(onOperationalClick(a))return;
  if(a==='close')return $('info').close();
  if(a==='filter'){filter=id;return render();}
  if(a==='open-order'){selected=id;customerScroll=window.scrollY;notice='';return go('order');}
@@ -89,7 +91,7 @@ document.addEventListener('click',e=>{
  if(a==='customer-tools')return popup('Hồ sơ khách','<p>Khách mẫu An</p><p>Liên hệ và ghi chú đặt ở đây, không chiếm chỗ trên màn chính.</p><div class="actions">'+btn('Chọn đơn đã thanh toán','paid-guide')+'</div>');
  if(a==='paid-guide'){$('info').close();return popup('Chọn đơn đã thanh toán','<p>Vẫn giữ thao tác chọn nhiều đơn của khách trên bản chính. Bản thử này không ghi nhận thanh toán.</p>');}
  if(a==='order-tools')return popup('Thao tác khác','<p>Xuất chi tiết và nhân bản đơn đặt ở đây.</p><p class="muted">Hủy đơn và chuyển vào thùng rác nằm riêng. Bản thử không thao tác lên dữ liệu thật.</p>');
- if(['receipt','reminder','statement'].includes(a))demoOnly(a);
+ if(a==='statement')demoOnly(a);
 });
 document.addEventListener('toggle',e=>{
  if(!e.target.matches?.('.edit-item')||!e.target.open)return;
@@ -104,5 +106,133 @@ document.addEventListener('input',e=>{
  $('name-'+i).textContent=(i+1)+'. '+(draft.items[i][0]||'Hạng mục');
  $('edit-total').textContent=money(total(draft));$('error').textContent='';
 });
+let receipt=null,receiptPosted=[],reminder=null;
+const sumOwed=()=>orders.reduce((s,o)=>s+owed(o),0);
+const sumLines=lines=>lines.reduce((s,o)=>s+o.take,0);
+function receiptHistory(){
+ const list=[...receiptPosted,...seed.filter(o=>o.paid).map(o=>({amount:o.paid,date:o.date,method:'Chuyển khoản'}))].sort((a,b)=>b.date.localeCompare(a.date));
+ return '<details class="fold"><summary><b>Lịch sử thu tiền</b><span class="sub">'+list.length+' khoản mẫu</span></summary><div class="fold-body">'+list.map(x=>'<div class="row"><span>'+vi(x.date)+' · '+esc(x.method)+'</span><b>'+money(x.amount)+'</b></div>').join('')+'</div></details>';
+}
+function receiptAlloc(){
+ const targets=orders.filter(o=>owed(o)>0&&receipt.ids.includes(o.id)).sort((a,b)=>a.date.localeCompare(b.date));
+ let left=Number(receipt.amount)||0;
+ const rows=targets.map(o=>{const before=owed(o),take=Math.max(0,Math.min(left,before));left-=take;return {id:o.id,code:o.code,title:o.title,before,take,after:before-take};});
+ return {rows,left,available:rows.reduce((s,r)=>s+r.before,0)};
+}
+function receiptNotice(){
+ const r=receiptAlloc(), rowCount=r.rows.filter(x=>x.take>0).length;
+ return !receipt.amount?'Chưa nhập số tiền.':r.left>0?'Vượt dư nợ các đơn đã chọn '+money(r.left)+'.':rowCount?'Dự kiến phân bổ vào '+rowCount+' đơn.':'Chọn ít nhất một đơn còn nợ.';
+}
+function startReceipt(){
+ notice='';
+ receipt={amount:'',date:'2026-12-14',method:'Chuyển khoản',note:'',ids:orders.filter(o=>owed(o)>0).map(o=>o.id),detail:false};
+ go('receipt');
+}
+function receiptChoices(){
+ return orders.filter(o=>owed(o)>0).sort((a,b)=>a.date.localeCompare(b.date)).map(o=>'<label class="choice"><input type="checkbox" data-pick="'+o.id+'" '+(receipt.ids.includes(o.id)?'checked':'')+'><span><strong>'+esc(o.title)+'</strong><small>'+esc(o.code)+' · '+vi(o.date)+'</small></span><b>'+money(owed(o))+'</b></label>').join('');
+}
+function receiptPage(){
+ return head('Thu tiền','Khách mẫu An','back-customer','')+
+ '<section class="card row"><div><div class="caps">Còn phải thu</div><div class="due">'+money(sumOwed())+'</div></div><span class="sub">Trước khi ghi thu</span></section>'+
+ '<section class="card"><div class="fields payfields"><label class="field wide">Số tiền khách trả (₫)<input id="receipt-amount" data-receipt="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="Nhập số tiền" value="'+esc(receipt.amount)+'"></label></div><div class="row"><span id="receipt-live" class="sub"> '+(receipt.amount?money(Number(receipt.amount)):'')+'</span>'+btn('Thu đủ','receipt-all','textbtn')+'</div>'+
+ '<div class="fields"><label class="field">Ngày thu thực tế<input type="date" data-receipt="date" value="'+esc(receipt.date)+'"></label><label class="field">Hình thức<select aria-label="Hình thức" data-receipt="method">'+['Chuyển khoản','Tiền mặt','Khác'].map(x=>'<option'+(x===receipt.method?' selected':'')+'>'+x+'</option>').join('')+'</select></label></div></section>'+
+ '<details class="fold" id="receipt-detail"'+(receipt.detail?' open':'')+'><summary><b>Phân bổ theo đơn</b><span id="receipt-mode" class="sub">'+(receipt.ids.length===orders.filter(o=>owed(o)>0).length?'Đơn cũ trước':receipt.ids.length+' đơn được chọn')+'</span></summary><div class="fold-body"><p>Mặc định trừ từ đơn cũ nhất. Bỏ chọn nếu khoản thu này không dành cho một đơn.</p>'+receiptChoices()+'</div></details>'+
+ '<details class="fold"><summary><b>Ghi chú</b><span class="sub">Tùy chọn</span></summary><div class="fold-body"><label class="field">Nội dung thanh toán<input data-receipt="note" maxlength="160" value="'+esc(receipt.note)+'"></label></div></details>'+
+ '<p class="note" id="receipt-error" role="status"></p><p class="footnote">Bản thử không ghi vào Công Nợ. Anh sẽ được xem lại số tiền trước khi xác nhận.</p>'+
+ '<div class="sticky"><div class="main"><div class="caps">Phân bổ</div><div id="receipt-hint" class="sub">'+receiptNotice()+'</div></div>'+btn('Xem lại','receipt-review','gold')+'</div>';
+}
+function receiptReview(){
+ const d=receiptAlloc(), rows=d.rows.filter(x=>x.take>0);
+ return head('Xem lại khoản thu','Khách mẫu An','receipt-back','')+
+ '<section class="card"><p class="caps">Số tiền ghi thu</p><p class="balance">'+money(Number(receipt.amount))+'</p><p class="sub">'+vi(receipt.date)+' · '+esc(receipt.method)+(receipt.note?' · '+esc(receipt.note):'')+'</p><div class="legend"><div><span class="caps">Nợ hiện tại</span><strong>'+money(sumOwed())+'</strong></div><div><span class="caps">Còn nợ sau thu</span><strong>'+money(sumOwed()-sumLines(rows))+'</strong></div></div></section>'+
+ '<div class="section"><h2>Phân bổ</h2><span class="sub">'+rows.length+' đơn</span></div>'+
+ rows.map(x=>'<article class="card"><div class="row"><b class="itemname">'+esc(x.title)+'</b><strong class="amount">−'+money(x.take)+'</strong></div><p class="sub">'+esc(x.code)+' · '+(x.after?'Còn '+money(x.after):'Đã thu đủ')+'</p></article>').join('')+
+ '<p class="footnote">Xác nhận chỉ cập nhật số dư mẫu trên trang này, không ghi sổ.</p><div class="sticky">'+btn('Sửa lại','receipt-back','ghost')+btn('Xác nhận thu thử','receipt-save','gold main')+'</div>';
+}
+function beginReminder(){
+ notice='';
+ reminder={style:'Nhắc nhẹ nhàng',salute:'Anh/chị',deadline:'',deadlineKind:'Hạn phản hồi',attachment:'Không kèm ảnh',qr:false,text:'',details:false};
+ reminder.text=makeReminderText();
+ go('reminder');
+}
+function makeReminderText(){
+ const x=reminder.salute;
+ let s=(reminder.style==='Nhắc khoản đã quá hạn'?x+' ơi, bên em gửi lại khoản công nợ còn '+money(sumOwed())+' để '+x.toLowerCase()+' kiểm tra giúp em.':x+' ơi, bên em gửi lại công nợ còn '+money(sumOwed())+'. '+x+' kiểm tra và thu xếp thanh toán giúp em nhé.');
+ if(reminder.deadline)s+=' '+reminder.deadlineKind+' '+vi(reminder.deadline)+'.';
+ return s+' Em cảm ơn '+x.toLowerCase()+'!';
+}
+function opts(values,sel){return values.map(x=>'<option'+(x===sel?' selected':'')+'>'+x+'</option>').join('')}
+function reminderPage(){
+ const r=reminder;
+ return head('Nhắc nợ','Khách mẫu An','back-customer','')+
+ '<section class="card row"><div><p class="caps">Còn phải thu</p><div class="due">'+money(sumOwed())+'</div></div><span class="sub">Không tự gửi</span></section>'+
+ '<section class="card message"><div class="row"><h2>Nội dung tin nhắn</h2><span class="tag-chip">'+esc(r.style)+'</span></div><label class="field"><span class="visuallyhidden">Nội dung tin nhắn</span><textarea id="reminder-text" rows="5" data-reminder="text">'+esc(r.text)+'</textarea></label></section>'+
+ '<section class="card attach"><label class="field"><b>Ảnh đính kèm</b><select aria-label="Ảnh đính kèm" data-reminder="attachment">'+opts(['Không kèm ảnh','Bảng cuộn','Bảng thống kê'],r.attachment)+'</select></label><div class="row" id="attachment-preview">'+renderAttachmentLine()+'</div></section>'+
+ '<details class="fold" id="reminder-details"'+(r.details?' open':'')+'><summary><b>Tùy chỉnh</b><span class="sub">Mẫu tin, xưng hô, hạn, QR</span></summary><div class="fold-body"><div class="fields"><label class="field wide">Mẫu lời nhắc<select aria-label="Mẫu lời nhắc" data-reminder="style">'+opts(['Nhắc nhẹ nhàng','Nhắc khoản đã quá hạn'],r.style)+'</select></label><label class="field wide">Xưng hô<select aria-label="Xưng hô" data-reminder="salute">'+opts(['Anh/chị','Anh','Chị'],r.salute)+'</select></label><label class="field">Loại thời hạn<select aria-label="Loại thời hạn" data-reminder="deadlineKind">'+opts(['Hạn phản hồi','Hạn thanh toán'],r.deadlineKind)+'</select></label><label class="field">Ngày hẹn<input type="date" data-reminder="deadline" value="'+esc(r.deadline)+'"></label></div><label class="choice qrchoice"><input type="checkbox" data-reminder="qr" '+(r.qr?'checked':'')+'>Hiện tùy chọn QR trong bản thử</label></div></details>'+
+ '<p class="footnote">Anh tự xem lại trước khi chia sẻ. Bản thử không gửi tin và không có mã QR thanh toán thật.</p>'+
+ '<div class="sticky">'+btn('Sao chép tin','reminder-copy','ghost')+btn('Xem trước chia sẻ','reminder-share','gold main')+'</div>';
+}
+function renderAttachmentLine(){
+ return '<span class="sub">'+(reminder.attachment==='Không kèm ảnh'?'Chỉ chia sẻ nội dung tin nhắn.':(reminder.qr?'Kèm tùy chọn QR mẫu.':'Đính kèm '+esc(reminder.attachment)+' khi chia sẻ.'))+'</span>'+
+ (reminder.attachment==='Không kèm ảnh'?'':btn('Xem ảnh mẫu','reminder-photo','textbtn'));
+}
+function reminderPhoto(){
+ const open=orders.filter(o=>owed(o)>0);
+ const table='<div class="paypreview"><b>'+esc(reminder.attachment)+' · Khách mẫu An</b>'+
+ open.map(o=>'<p class="row"><span>'+esc(o.code)+'</span><strong>'+money(owed(o))+'</strong></p>').join('')+
+ '<p class="row"><strong>Còn phải thanh toán</strong><b>'+money(sumOwed())+'</b></p></div>';
+ popup('Xem trước ảnh mẫu',table+(reminder.qr?'<p class="sub">Đã chọn kèm QR; bản thử không tạo QR thật.</p>':''));
+}
+function onOperationalClick(a){
+ if(a==='receipt'){if(!sumOwed())popup('Thu tiền','<p>Khách mẫu không còn nợ.</p>');else startReceipt();return true;}
+ if(a==='reminder'){if(!sumOwed())popup('Nhắc nợ','<p>Khách mẫu không còn nợ.</p>');else beginReminder();return true;}
+ if(a==='receipt-all'){
+  const available=receiptAlloc().available;if(available){receipt.amount=String(available);$('receipt-amount').value=receipt.amount;refreshReceipt();}return true;
+ }
+ if(a==='receipt-review'){
+  const n=Number(receipt.amount);
+  if(!Number.isSafeInteger(n)||n<=0||!receipt.date){$('receipt-error').textContent='Anh nhập số tiền nguyên dương và ngày thu.';return true;}
+  if(receiptAlloc().left>0){$('receipt-error').textContent='Số tiền vượt tổng nợ của các đơn đã chọn.';return true;}
+  go('receipt-review');return true;
+ }
+ if(a==='receipt-back'){go('receipt');return true;}
+ if(a==='receipt-save'){
+  if(route!=='receipt-review'||!receipt)return true;
+  const data=receiptAlloc(), amounts=new Map(data.rows.map(x=>[x.id,x.take])); if(data.left>0||!sumLines(data.rows))return true;
+  const full=Number(receipt.amount);orders=orders.map(o=>({...o,paid:o.paid+(amounts.get(o.id)||0)}));
+  receiptPosted.unshift({amount:full,date:receipt.date,method:receipt.method});receipt=null;
+  notice='Đã ghi thu '+money(full)+' trong bản thử.';go('customer');return true;
+ }
+ if(a==='reminder-photo'){reminderPhoto();return true;}
+ if(a==='reminder-share'){popup('Xem trước chia sẻ','<p class="sharecopy">'+esc(reminder.text)+'</p><p class="sub">Ảnh: '+esc(reminder.attachment)+(reminder.qr?' · QR mẫu':'')+'. Bản thử không gửi tin ra ngoài.</p>');return true;}
+ if(a==='reminder-copy'){
+  const text=reminder.text;
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>popup('Đã sao chép','<p>Đã sao chép tin nhắn mẫu. Chưa gửi cho ai.</p>'),()=>popup('Sao chép tin mẫu','<p class="sharecopy">'+esc(text)+'</p>'));
+  else popup('Sao chép tin mẫu','<p class="sharecopy">'+esc(text)+'</p>');return true;
+ }
+ return false;
+}
+function refreshReceipt(){
+ $('receipt-hint').textContent=receiptNotice();
+ $('receipt-live').textContent=receipt.amount?money(Number(receipt.amount)):'';
+ $('receipt-mode').textContent=receipt.ids.length===orders.filter(o=>owed(o)>0).length?'Đơn cũ trước':receipt.ids.length+' đơn được chọn';
+ $('receipt-error').textContent='';
+}
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(route==='receipt'){
+  if(el.dataset.receipt){receipt[el.dataset.receipt]=el.value;refreshReceipt();}
+  if(el.dataset.pick){if(el.checked&&!receipt.ids.includes(el.dataset.pick))receipt.ids.push(el.dataset.pick);else if(!el.checked)receipt.ids=receipt.ids.filter(x=>x!==el.dataset.pick);refreshReceipt();}
+ }
+ if(route==='reminder'&&el.dataset.reminder){
+  const k=el.dataset.reminder;reminder[k]=el.type==='checkbox'?el.checked:el.value;
+  if(['style','salute','deadline','deadlineKind'].includes(k)){
+   reminder.text=makeReminderText();$('reminder-text').value=reminder.text;document.querySelector('.tag-chip').textContent=reminder.style;
+  }
+  if(k==='attachment'||k==='qr')$('attachment-preview').innerHTML=renderAttachmentLine();
+ }
+});
+document.addEventListener('toggle',e=>{if(e.target.id==='receipt-detail'&&receipt)receipt.detail=e.target.open;if(e.target.id==='reminder-details'&&reminder)reminder.details=e.target.open;},true);
+
 render();
 </script></body></html>
