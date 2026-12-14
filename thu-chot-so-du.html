@@ -1,0 +1,64 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Thử chốt số dư theo ngày | Công Nợ</title><style>
+*{box-sizing:border-box}body{margin:0;padding:12px;background:#efeee8;color:#25261f;font:15px/1.45 system-ui,sans-serif}main{max-width:590px;margin:auto}header,section,details{padding:14px 15px;border-radius:12px;margin-bottom:10px;background:#fff}header{background:#2a2923;color:#fff}header small{color:#f1ce80;letter-spacing:.07em}h1{font-size:23px;margin:2px 0 4px}h2{font-size:16px;margin:0 0 7px}p{margin:5px 0 10px}form{display:flex;gap:8px;flex-wrap:wrap}label.field{display:flex;flex:1 1 138px;min-width:0;flex-direction:column;font-weight:650;gap:5px}button,input:not([type=checkbox]){font:inherit;border:1px solid #c7c2b5;background:#fff;color:inherit;min-height:43px;border-radius:8px;padding:7px 9px;min-width:0}input[type=date]{max-width:100%}.lines>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #ece9df;padding:7px 0}.lines b{white-space:nowrap;text-align:right}.lines>div:last-child{border:0}.btn-row{display:flex;gap:7px;flex-wrap:wrap}button{cursor:pointer}.primary{background:#e9c779;border-color:#d9b264;font-weight:650}button:disabled{opacity:.5;cursor:not-allowed}#confirm-row{background:#faf4e4;border-radius:8px;margin:8px 0;padding:8px;display:flex;align-items:flex-start;gap:7px}#confirm-row[hidden],[hidden]{display:none!important}#confirm-row input{width:18px;height:18px;flex-shrink:0}summary{cursor:pointer;font-weight:650}#problem{color:#9b2024}#notice,#memo{color:#215745}#notice:empty,#memo:empty,#problem:empty{display:none}
+</style></head><body><main><header><small>CÔNG NỢ · BẢN THỬ</small><h1>Chốt số dư theo ngày</h1><div>Khách mẫu · Không kết nối sổ thật</div></header>
+<section><form id="checkpoint"><label class="field" for="cut">Ngày đã chốt với khách<input type="date" id="cut" min="2026-09-01" max="2026-12-14" value="2026-09-30"></label><label class="field" for="target">Khách còn nợ (₫)<input type="text" id="target" inputmode="numeric" autocomplete="off" value="8.000.000"></label></form><p id="problem" role="alert"></p></section>
+<section><h2>Xem trước đối chiếu</h2><div id="result" class="lines" aria-live="polite"></div><p id="message"></p><div id="actions" hidden><label id="confirm-row"><input id="agree" type="checkbox">Toàn bộ khoản chênh là tiền khách đã trả nhưng chưa ghi sổ.</label><div class="btn-row"><button id="record" class="primary" disabled>Ghi khoản thu thử</button><button id="save-memo">Chỉ lưu mốc thử</button><button id="reset">Làm lại</button></div></div><p id="notice" role="status"></p><p id="memo"></p></section>
+<details><summary>Xem đơn và khoản thu mẫu</summary><div class="lines" id="ledger"></div></details></main><script>
+const base=Object.freeze([
+ {day:'2026-09-03',label:'Đơn vách CNC',n:15000000},
+ {day:'2026-09-19',label:'Đơn ốp hậu',n:10000000},
+ {day:'2026-09-26',label:'Khoản thu đã ghi',n:-5000000},
+ {day:'2026-10-03',label:'Đơn mới',n:5000000},
+ {day:'2026-10-08',label:'Khoản thu đã ghi',n:-3000000}
+]);
+const ceiling='2026-12-14';
+function estimate(day,target,extra=null){
+ if(!/^\d{4}-\d\d-\d\d$/.test(day)||day<'2026-09-01'||day>ceiling||!Number.isFinite(+new Date(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)throw Error('Chọn ngày chốt từ 01/09 đến 14/12/2026.');
+ if(!Number.isSafeInteger(target)||target<0||target>999999999999)throw Error('Nhập số còn nợ bằng đồng nguyên, từ 0 trở lên.');
+ const rows=extra?[...base,extra]:base;
+ const balance=rows.filter(x=>x.day<=day).reduce((s,x)=>s+x.n,0);
+ const now=rows.reduce((s,x)=>s+x.n,0), delta=balance-target;
+ return {balance,now,delta,projected:now-delta};
+}
+const el=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫',fmt=s=>s.split('-').reverse().join('/');
+let extra=null, memo=null;
+function inputs(){
+ const day=el('cut').value,raw=el('target').value.trim();
+ if(!/^\d+$|^\d{1,3}([. ]\d{3})+$/.test(raw))throw Error('Nhập số tiền, ví dụ 8000000 hoặc 8.000.000.');
+ return [day,Number(raw.replace(/[. ]/g,''))];
+}
+const row=(list,label,value)=>{const div=document.createElement('div'),a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;div.append(a,b);list.append(div)};
+function render(){
+ const out=el('result'), ledger=el('ledger');
+ out.replaceChildren();ledger.replaceChildren();
+ [...base,...(extra?[extra]:[])].sort((a,b)=>a.day.localeCompare(b.day)).forEach(x=>row(ledger,fmt(x.day)+' · '+x.label,money(x.n)));
+ el('memo').textContent=memo?'Mốc đối chiếu đã lưu thử: '+fmt(memo.day)+' · '+money(memo.target)+'. Không đổi số trên sổ mẫu.':'';
+ el('problem').textContent='';
+ el('actions').hidden=true;
+ el('record').disabled=true;
+ try{
+  const [day,target]=inputs(),r=estimate(day,target,extra);
+  row(out,'Nợ trong sổ đến hết '+fmt(day),money(r.balance));
+  row(out,'Số còn nợ anh nhập',money(target));
+  row(out,r.delta>0?'Chênh lệch cần đối soát':r.delta<0?'Số anh nhập cao hơn sổ':'Chênh lệch',money(Math.abs(r.delta)));
+  row(out,'Nợ hiện tại trên sổ mẫu',money(r.now));
+  if(r.delta>0&&!extra)row(out,'Nợ hiện tại nếu ghi thêm khoản thu',money(r.projected));
+  el('message').textContent=extra?'Bản thử đã có một khoản thu bổ sung. Bấm Làm lại để thử kịch bản khác.':r.delta>0?'Chỉ ghi thu nếu anh chắc toàn bộ khoản chênh là tiền khách đã trả mà chưa vào sổ.':r.delta<0?'Không tự tạo khoản thu. Kiểm tra đơn còn thiếu, điều chỉnh hoặc mốc đã chốt.':'Số dư đã khớp, không cần ghi thu.';
+  el('actions').hidden=false;
+  el('confirm-row').hidden=!(r.delta>0&&!extra);
+  el('record').disabled=!(r.delta>0&&!extra&&el('agree').checked);
+ }catch(e){el('message').textContent='';el('problem').textContent=e.message;}
+}
+el('checkpoint').addEventListener('submit',e=>e.preventDefault());
+for(const id of ['cut','target'])el(id).addEventListener('input',()=>{el('agree').checked=false;render()});
+el('agree').addEventListener('change',render);
+el('save-memo').onclick=()=>{const [day,target]=inputs();estimate(day,target,extra);memo={day,target};render();el('notice').textContent='Đã lưu mốc thử, chưa ghi khoản thu.'};
+el('record').onclick=()=>{
+ if(extra||!el('agree').checked)return;
+ const [day,target]=inputs(),r=estimate(day,target);
+ if(r.delta<=0)return;
+ extra={day,n:-r.delta,label:'Tổng thu bổ sung đến '+fmt(day)+' (ghi thử)'};
+ el('agree').checked=false;render();el('notice').textContent='Đã mô phỏng ghi một dòng '+money(r.delta)+'. Không ghi vào sổ thật.';
+};
+el('reset').onclick=()=>{extra=null;memo=null;el('cut').value='2026-09-30';el('target').value='8.000.000';el('agree').checked=false;el('notice').textContent='';render()};
+render();</script></body></html>
