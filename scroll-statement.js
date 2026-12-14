@@ -53,13 +53,29 @@ function scrollCycle(d,src=state){
  if(!near(gross-received,d.remaining)||!near(sum(receipts),received))throw Error('Số liệu không khớp. Chưa xuất bảng.');
  return {...d,orders,payments,gross,received,receipts};
 }
-function scrollStatementModel(d,src=state){
- const projected=scrollCycle(d,src);
+
+// Keep undated entries explicit rather than guessing which side of the cutoff they belong to.
+function scrollCutoffProjection(d,cutoff){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(cutoff)||reportDay(cutoff)!==cutoff||cutoff>today())throw Error('Chọn ngày chốt hợp lệ, không sau hôm nay.');
+ const atOrBefore=day=>!!day&&day<=cutoff;
+ const total=rows=>rows.reduce((sum,r)=>sum+r.amount,0);
+ const oldOrders=d.orders.filter(o=>atOrBefore(reportDay(o.created)));
+ const oldReceipts=d.receipts.filter(r=>atOrBefore(r.day));
+ const orders=d.orders.filter(o=>!atOrBefore(reportDay(o.created)));
+ const receipts=d.receipts.filter(r=>!atOrBefore(r.day));
+ const before=total(oldOrders)-total(oldReceipts),received=total(receipts),gross=total(orders)+before;
+ const transferred=total(oldReceipts.filter(r=>r.day===cutoff&&r.method==='Khách chuyển khoản'));
+ const paid=total(oldReceipts.filter(r=>r.day===cutoff))-transferred;
+ if(Math.abs(gross-received-d.remaining)>1e-6+8*Number.EPSILON*Math.max(Math.abs(gross),received))throw Error('Số liệu sau khi gộp không khớp. Chưa xuất bảng.');
+ return {...d,orders,receipts,gross,received,carry:{cutoff,before,transferred,paid,ordersTotal:total(orders),unknown:orders.some(o=>!reportDay(o.created))||receipts.some(r=>!r.day)}};
+}
+function scrollStatementModel(d,src=state,cutoff=""){
+ const cycle=scrollCycle(d,src),projected=cutoff?scrollCutoffProjection(cycle,cutoff):cycle;
  const expected=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:0});
  const cash=a=>(a<0?'−':'')+expected.format(Math.abs(a))+' ₫';
  const orders=reportBlocks({...projected,payments:[],omittedPaidPayments:[]},{quantityDigits:2,includeBundle:true,unitForDisplay:scrollTrimUnit});
  const actual=orders.flatMap(x=>x.rows).reduce((s,x)=>s+x.amount,0);
- if(Math.abs(actual-projected.gross)>1e-6+Number.EPSILON*Math.abs(actual)*8)throw Error('Thành tiền các dòng không khớp. Chưa xuất bảng.');
+ if(Math.abs(actual-(projected.carry?.ordersTotal??projected.gross))>1e-6+Number.EPSILON*Math.abs(actual)*8)throw Error('Thành tiền các dòng không khớp. Chưa xuất bảng.');
  const dateLines=day=>[day?day.split('-').reverse().join('/'):'Chưa rõ ngày'];
  return {orders,receipts:projected.receipts,dateLines,cash,d:projected};
 }
@@ -81,7 +97,7 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
   const qty=[r.quantity],amount=[model.cash(r.amount)],out=[];
   for(let at=0;at<content.length;at+=37)out.push(row('order',block.day,[[],(at?['(tiếp theo)']:[]).concat(content.slice(at,at+37)),at?[]:qty,at?[]:amount],i===0&&at===0));return out;
  }));
- if(!orders.length)orders.push([row('empty','',[[],['Không có đơn còn nợ'],[],[]])]);
+ if(!orders.length&&!model.d.carry)orders.push([row('empty','',[[],['Không có đơn còn nợ'],[],[]])]);
  const receipts=model.receipts.map(r=>[{...row('payment',r.day,[wrap(r.label,tableW(0),body,true),wrap(r.method,tableW(1),body,true),[],[model.cash(-r.amount)]],true),rank:r.rank}]);
  const h=rows=>rows.reduce((n,r)=>n+r.height,0),nRows=rows=>rows[0].type==='order'?rows.length:0;
  const limit=maxHeight-headerH-390,newPage=()=>({blocks:[],used:0,orderRows:0}),pages=[newPage()];let page=pages[0];
@@ -93,6 +109,13 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
   }
   if(page.used&&(page.used+needed>limit||page.orderRows+count>maxOrderRows)){page=newPage();pages.push(page);}
   page.used+=needed;page.blocks.push(rows);page.orderRows+=count;
+ }
+ if(model.d.carry){
+  const {cutoff,before,transferred,paid}=model.d.carry;
+  const parts=[transferred>0?'Chuyển khoản '+model.cash(transferred):'',paid>0?'Thanh toán '+model.cash(paid):''].filter(Boolean);
+  const result=before>0?'Còn nợ lại '+model.cash(before):before<0?'Còn dư '+model.cash(-before):'Không còn nợ cũ';
+  const label=parts.length?parts.join(' và ')+', '+result.toLocaleLowerCase('vi'):'Chốt nợ: '+result;
+  push([row('carry',cutoff,[model.dateLines(cutoff),wrap(label,tableW(1),body,true),[],[model.cash(before)]],true)]);
  }
  [...orders,...receipts].sort((a,b)=>{
   const x=a[0],y=b[0],rank=r=>r.rank??(r.day?0:-1);
@@ -126,7 +149,7 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
     const r=group[i],rowH=r.height;
     const firstOnPage=page.blocks[0]===group&&i===0;
     const shouldDate=!p&&r.type!=='empty'&&(r.first||firstOnPage)&&(day!==r.day||!r.day||firstOnPage);
-    const shown=p?r.lines[0]:shouldDate?model.dateLines(r.day):[];
+    const carry=r.type==='carry',shown=(p||carry)?r.lines[0]:shouldDate?model.dateLines(r.day):[];
     const cells=[shown,...r.lines.slice(1)];
     const actualH=Math.max(rowH,shown.length*L+15);
     // Rows stay white; grid lines are enough to follow the amounts.
@@ -136,7 +159,7 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
     cells.forEach((ls,j)=>ls.forEach((v,k)=>{
      const align=j===0?'center':j===1?'left':'right',x=j===0?(xs[0]+xs[1])/2:j===1?xs[1]+P:xs[j+1]-P;
      const maxW=xs[j+1]-xs[j]-(j===0?8:2*P);
-     text(v,x,y+(actualH-ls.length*L)/2+21+k*L,body,p,align,p?palette.teal:palette.ink,false,maxW);
+     text(v,x,y+(actualH-ls.length*L)/2+21+k*L,body,p||carry,align,p?palette.teal:palette.ink,false,maxW);
     }));
     if(shouldDate)day=r.day;y+=actualH;
    }
@@ -144,7 +167,8 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
   line(M,y,inner);
   const final=pageIndex===pages.length-1;
   if(final){
-   const totals=[['Tổng tiền các đơn trong bảng',model.d.gross],['Tổng tiền đã thanh toán',model.d.received],['CÒN PHẢI THANH TOÁN',model.d.remaining]];
+   const c=model.d.carry;
+   const totals=[[c?'Nợ chuyển sang + đơn liệt kê':'Tổng tiền các đơn trong bảng',model.d.gross],[c?'Các khoản thu còn liệt kê':'Tổng tiền đã thanh toán',model.d.received],['CÒN PHẢI THANH TOÁN',model.d.remaining]];
    line(M,y+85,inner);
    totals.forEach(([label,value],i)=>{const last=i===2,at=y+[33,72,121][i];
     const amount=model.cash(value),regular=last?37:32;ctx.font='700 '+regular+'px "TG Scroll Roboto"';
@@ -152,6 +176,7 @@ function scrollStatementPlan(model,ctx,{maxHeight=3640}={}){
     text(label,M+P,at,last?32:29,i!==1,'left',last?palette.red:palette.ink);
     text(amount,W-M-P,at,fit,true,'right',last?palette.red:palette.ink);
    });
+   if(c?.unknown){text('Mục chưa rõ ngày vẫn được liệt kê riêng, không gộp vào nợ cũ.',M+P,y+151,22,false,'left',palette.muted);y+=27;}
    text('Cảm ơn Quý khách đã tin tưởng và hợp tác.',M+P,y+151,22,false,'left','#626262',true);
    y+=152;
   }
@@ -165,8 +190,8 @@ function loadScrollFont(){
  if(!scrollFontReady){scrollFontReady=new FontFace('TG Scroll Roboto','url(./report-fonts/Roboto.woff)',{weight:'400 700'}).load().then(f=>document.fonts.add(f)).catch(e=>{scrollFontReady=null;throw Error('Chưa tải được Roboto. Kiểm tra mạng hoặc chọn Mẫu hiện tại.');});}
  return scrollFontReady;
 }
-async function scrollStatementPNGs(d,src=state){
- const model=scrollStatementModel(d,src);
+async function scrollStatementPNGs(d,src=state,cutoff=""){
+ const model=scrollStatementModel(d,src,cutoff);
  await loadScrollFont();
  const ctx=document.createElement('canvas').getContext('2d');if(!ctx)throw Error('Thiết bị không hỗ trợ xuất ảnh.');
  const layout=scrollStatementPlan(model,ctx);
