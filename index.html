@@ -294,8 +294,8 @@ async function moveToTrash(kind,rid){
  try{TGSafety.trash(state,kind,rid,{id:id(),at:new Date().toISOString(),device:deviceId});return await commit()}catch(err){alert(err.message);return false}
 }
 async function removePartner(pid){return moveToTrash('partners',pid)}
-async function restoreTrash(tid){
- if(!confirm('Khôi phục bản ghi và tính lại công nợ?'))return;
+async function restoreTrash(tid,reviewed=false){
+ if(!reviewed&&!confirm('Khôi phục bản ghi và tính lại công nợ?'))return;
  try{TGSafety.restore(state,tid);await commit()}catch(err){alert(err.message)}
 }
 
@@ -375,9 +375,10 @@ async function applyBackupFile(e){
   state=imported;if(await commit('import')){closeModal(true);pendingBackupRestore=null;toast('Đã nhập; bản trước nhập nằm trong Quản lý dữ liệu')}
  }catch(err){alert('Không thể nhập: '+err.message)}finally{e.target.value=''}
 }
-async function restoreRecovery(rid){
+async function restoreRecovery(rid,onConfirm){
  const r=state.recovery.find(x=>x.id===rid);if(!r)return;
  if(!confirm('Quay về dữ liệu trước lần nhập này? Dữ liệu hiện tại cũng được giữ làm bản phục hồi.'))return;
+ onConfirm?.();
  const previous=structuredClone(committed);delete previous.recovery;
  try{const check=TGBackupCheck.parseBackup({app:'TungGiang-CongNo',version:2,data:r.data});if(check.errors.length)throw Error(check.errors.join('; '));const restored=check.data;restored.recovery=[...state.recovery,{id:id(),at:new Date().toISOString(),data:previous}];restored.audit=structuredClone(state.audit);restored.revision=state.revision;state=restored;await commit('import')}catch(err){alert('Không thể phục hồi: '+err.message)}
 }
@@ -555,9 +556,226 @@ function detailNumber(n){return n==null||n===''?'—':new Intl.NumberFormat('vi-
 function orderDetailCells(o){return `<td class="line-material">${esc(o.material||'—')}</td><td class="line-number">${detailNumber(o.widthMm)}</td><td class="line-number">${detailNumber(o.heightMm)}</td><td class="line-number">${detailNumber(o.quantity)}</td><td class="line-number">${detailNumber(o.basisQuantity)}</td><td class="line-unit">${esc(o.unit||'—')}</td><td class="line-number">${o.unitPrice==null?'—':money(o.unitPrice)}</td>`}
 
 
-</script><script src="./smart-reminders.js"></script><script src="./statement-export.js"></script><script src="./lucide-icons.js"></script><script src="./workshop.js"></script><script src="./workshop-template.js"></script><script src="./workshop-excel.js"></script><script src="./vendor/jspdf.umd.min.js"></script><script src="./pdf-font.js"></script><script src="./file-tools.js"></script><script src="./audit-display.js"></script><script src="./operations-ui.js"></script><script src="./report-fonts.js"></script><script src="./report-tools.js"></script><script src="./restore-safe.js"></script><script src="./independent-backup.js"></script><script src="./reminder-attachment.js"></script><script src="./reminder-defaults.js"></script><script src="./payment-groups.js"></script><script src="./direct-protocol.js"></script><script src="./direct-receiver.js"></script><script defer src="./inbox-receiver.js"></script><script src="./session-tools.js"></script><link rel="stylesheet" href="./reminder-ui.css"><script src="./reminder-history.js"></script><link rel="stylesheet" href="./dashboard-ui.css"><script src="./dashboard-ui.js"></script><link rel="stylesheet" href="./ui-r4.css"><script src="./ui-r4.js"></script><link rel="stylesheet" href="./ui-r42.css"><script src="./ui-r42.js"></script><script src="./scroll-statement.js"></script><script src="./report-viewer.js"></script><script src="./payment-qr.js"></script><link rel="stylesheet" href="./payment-qr.css"><link rel="stylesheet" href="./overview-v11.css"><script src="./overview-v11.js"></script><link rel="stylesheet" href="./preview-hotfix02.css"><script src="./preview-hotfix02.js"></script><script src="./money-input.js"></script><link rel="stylesheet" href="./preview-hotfix03.css"><script src="./preview-hotfix03.js"></script><script src="./month-xlsx.js"></script><script src="./month-import-core.js"></script><script src="./month-excel.js"></script><script src="./month-excel-export.js"></script><script>init().then(()=>render()).catch(err=>{document.getElementById('content').innerHTML='<p>Không thể khởi động ứng dụng: '+esc(err.message)+'</p><button class="btn" data-integrity-readonly onclick="showIntegrityReport()">Kiểm tra toàn vẹn dữ liệu</button><button class="btn" data-integrity-readonly onclick="exportIntegrityReport()">Xuất báo cáo đối soát</button>';console.error(err)});</script><script>
+</script><script src="./smart-reminders.js"></script><script src="./statement-export.js"></script><script src="./lucide-icons.js"></script><script src="./workshop.js"></script><script src="./workshop-template.js"></script><script src="./workshop-excel.js"></script><script src="./vendor/jspdf.umd.min.js"></script><script src="./pdf-font.js"></script><script src="./file-tools.js"></script><script src="./audit-display.js"></script><script src="./operations-ui.js"></script><script src="./report-fonts.js"></script><script src="./report-tools.js"></script><script src="./restore-safe.js"></script><script src="./independent-backup.js"></script><script src="./reminder-attachment.js"></script><script src="./reminder-defaults.js"></script><script src="./payment-groups.js"></script><script src="./direct-protocol.js"></script><script src="./direct-receiver.js"></script><script defer src="./inbox-receiver.js"></script><script src="./session-tools.js"></script><link rel="stylesheet" href="./reminder-ui.css"><script src="./reminder-history.js"></script><link rel="stylesheet" href="./dashboard-ui.css"><script src="./dashboard-ui.js"></script><link rel="stylesheet" href="./ui-r4.css"><script src="./ui-r4.js"></script><link rel="stylesheet" href="./ui-r42.css"><script src="./ui-r42.js"></script><script src="./scroll-statement.js"></script><script src="./report-viewer.js"></script><script src="./payment-qr.js"></script><link rel="stylesheet" href="./payment-qr.css"><link rel="stylesheet" href="./overview-v11.css"><script src="./overview-v11.js"></script><link rel="stylesheet" href="./preview-hotfix02.css"><script src="./preview-hotfix02.js"></script><script src="./money-input.js"></script><link rel="stylesheet" href="./preview-hotfix03.css"><script src="./preview-hotfix03.js"></script><script src="./month-xlsx.js"></script><script src="./month-import-core.js"></script><script src="./month-excel.js"></script><script src="./month-excel-export.js"></script><style>body.ui-r4[data-theme=graphite]{--bg:#121720!important;--panel:#1d2632!important;--header:#171e28!important;--border:#3a4657!important;--fg:#f4f6fa!important;--muted:#bac7d7!important;background:var(--bg);color:var(--fg)}
+body[data-theme=light]{color-scheme:light}body[data-theme=graphite]{color-scheme:dark}
+body.ui-r4[data-theme] #tg-quick-theme{display:grid;place-items:center;background:var(--panel);color:var(--link);border:1px solid var(--border);border-radius:11px;width:44px;height:44px;padding:0;flex:0 0 44px}
+#tg-quick-theme svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#tg-quick-theme .tg-theme-moon,body[data-theme=light] #tg-quick-theme .tg-theme-sun{display:none}body[data-theme=light] #tg-quick-theme .tg-theme-moon{display:block}
+.r4-list:has(.tg-list-tools){overflow:visible}
+.tg-list-tools{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;padding:7px 8px;border-bottom:1px solid var(--border)}
+.tg-list-search{display:flex;align-items:center;gap:5px;min-width:0;padding-inline:8px 5px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--link)}.tg-list-search:focus-within{border-color:var(--link)}.tg-list-search>span{font-size:19px}.tg-list-search>input{display:block;min-width:0;width:100%;padding:3px 0!important;background:transparent!important;border:0!important;outline:none!important;font-size:16px;min-height:42px}
+.tg-list-tools button{min-height:44px;border:1px solid var(--border);border-radius:8px;padding:4px 7px;background:var(--panel);color:var(--fg);font-size:12px;font-weight:650}
+.tg-list-tools button[aria-expanded=true],.tg-list-tools button[aria-pressed=true],.tg-trash-tabs button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--fg);background:var(--bg)}
+.tg-list-pop:not([hidden]){display:grid;gap:5px;position:absolute;top:calc(100% + 3px);right:8px;width:min(290px,calc(100% - 16px));box-shadow:0 8px 24px #0004;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--fg);z-index:6;padding:7px}
+.tg-list-pop b,.tg-list-sort-row>span{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}.tg-list-sort-row,.tg-list-filter-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:4px}.tg-list-sort-row{grid-template-columns:minmax(0,57px) repeat(2,minmax(0,1fr))}.tg-list-pop button{font-size:11px;padding:3px;min-width:0}
+body.ui-r4 .r4-order-meta>.r4-order-customer{color:var(--link,#c4dafa);font-weight:750;text-decoration:underline;text-underline-offset:2px;cursor:pointer} .r4-order-meta time{font-weight:400;white-space:nowrap}
+.ui-r4 .r4-status:not(:has(.supplier-debt)) .reminder-badge,.ui-r4 .r4-status>.r4-badge{min-height:27px;min-width:98px;justify-content:center;text-align:center}
+.tg-data h3{margin:15px 0 7px;font-size:15px}.tg-data-sync,.tg-data-card{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:11px;margin:9px 0}
+.tg-data-pair,.tg-data-metrics{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}.tg-data-metrics{grid-template-columns:repeat(3,minmax(0,1fr));padding-top:9px}.tg-data-metrics div{padding-inline:5px;border-left:1px solid var(--border)}.tg-data-metrics strong,.tg-data-metrics small,.tg-data-tile b,.tg-data-tile small,.tg-data-card small{display:block}.tg-data-metrics small,.tg-data-card small{color:var(--muted);font-size:11px;margin-top:2px}
+.tg-data .tg-data-tile{text-align:left;min-width:0;min-height:67px;line-height:1.32}.tg-data-tile small{margin-top:3px;font-size:11px}.tg-data-card summary{cursor:pointer;min-height:38px}.tg-data-menu{display:grid;gap:5px}.tg-data-menu>.btn{text-align:left}
+.r4-list .tg-supplier-row{background:#eaf4f3;box-shadow:0 -1px 0 var(--border) inset}body:not([data-theme=light]) .r4-list .tg-supplier-row{background:#222f34}.r4-list .tg-supplier-row .r4-open{background:transparent}.r4-list .tg-supplier-row .r4-body strong{color:var(--fg)}
+body[data-theme=light].ui-r4>header{color:var(--fg);border-bottom-color:var(--border)}
+body[data-theme=light].ui-r4>header .ov11-brand b,body[data-theme=light].ui-r4>header .ov11-header-button{color:var(--fg)}
+body[data-theme=light].ui-r4>header .ov11-brand small{color:var(--muted)}
+body[data-theme=light].ui-r4 .main-nav button:not(.active){background:var(--panel);border-color:var(--border);color:var(--fg)}
+body[data-theme=light].ui-r4 .main-nav button.active{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--on-accent)!important}
+body[data-theme=light].ui-r4 .r4-recent .split>.btn{color:var(--link)!important}
+body[data-theme=light].ui-r4 .r4-list .r4-icon,body[data-theme=light].ui-r4 .r4-list .r4-actions summary{color:var(--fg)}
+body[data-theme=light].ui-r4 .r4-debt-tabs button:not(.active){background:var(--panel);color:var(--fg);border-color:var(--border)}
+body[data-theme=light].ui-r4 .r4-stat-icon{color:var(--link)!important;background:#e8eff5;border-color:#b8c9d6}
+body[data-theme=light].ui-r4 :is(.pilot-heading,.r4-heading,.supplier-profile,.tg-data,.tg-trash) :is(h1,h2,h3){color:var(--fg)}
+body[data-theme=light].ui-r4 #headerSync[data-mode=synced]{color:#205c41}
+body[data-theme=light].ui-r4 #headerSync[data-mode=busy]{color:#284b78}
+body[data-theme=light].ui-r4 #headerSync[data-mode=waiting]{color:#754b1a}
+body[data-theme=light].ui-r4 #headerSync[data-mode=error]{color:#982d35}
+.tg-data .tg-check-card h3{margin:0 0 6px}.tg-check-result{display:flex;justify-content:space-between;align-items:center;gap:7px}.tg-check-result strong{display:block;font-size:13px;line-height:1.25}.tg-check-result .btn{flex:none;padding-inline:8px;font-size:12px}.tg-check-result small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.tg-check-state[data-status=pass]{color:var(--green)}.tg-check-state[data-status=error]{color:var(--red)}.tg-check-detail{margin-top:7px}.tg-check-detail summary{display:flex;align-items:center;gap:5px;min-height:40px;color:var(--link);font-size:13px}.tg-check-detail summary::before{content:"›"}.tg-check-detail[open] summary::before{transform:rotate(90deg)}.tg-check-detail :is(p,ul){font-size:12px;margin:4px 0 8px;color:var(--muted)}.tg-check-detail ul{padding-left:16px}
+.tg-trash .search{width:100%;max-width:none}.tg-trash-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.tg-trash-tabs button{font-size:12px}.tg-trash-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}.tg-trash-row :is(small,b,span){display:block;overflow-wrap:anywhere}.tg-trash-row small{color:var(--muted);font-size:11px}
+@media(max-width:375px){.tg-list-tools{gap:4px;padding-inline:6px}.tg-list-tools button{padding-inline:5px}.tg-data-tile{padding-inline:7px!important}.ov11-header-actions{gap:4px!important}body.ui-r4[data-theme] #tg-quick-theme{width:40px;flex-basis:40px}}
+
+body.ui-r4 .ov11-header-actions #headerSync{order:2;flex-shrink:0}
+@media(max-width:480px){body.ui-r4 .ov11-header-actions #headerSync{min-width:46px;max-width:58px;min-height:44px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:1px 2px;text-align:center;line-height:1.1}body.ui-r4 .ov11-header-actions #headerSync svg{width:21px;height:21px;flex:none}body.ui-r4 .ov11-header-actions #headerSync span{width:100%;font-size:9px}body.ui-r4 .ov11-header-actions #headerSync b{font-size:9px}}
+@media(max-width:480px){body.ui-r4 .ov11-header-actions{gap:3px;flex:none}body.ui-r4 .ov11-header-actions>button{flex-shrink:0}body.ui-r4>header .ov11-brand img{flex:none}body.ui-r4>header .ov11-brand b{overflow-wrap:normal}body.ui-r4>header .ov11-brand small{line-height:1.2}}
+@media(max-width:360px){body.ui-r4>header .ov11-brand img{height:32px;width:29px}body.ui-r4>header .ov11-brand{gap:4px}body.ui-r4>header .ov11-brand b{font-size:12px}body.ui-r4>header .ov11-header-button{width:29px}}
+
+.tg-profile,.tg-recovery{display:grid;gap:12px}
+.tg-profile .panel,.tg-recovery .panel{margin:0;min-width:0}
+.tg-profile-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.tg-profile-head h2{margin:5px 0;overflow-wrap:anywhere}.tg-profile-head .muted{overflow-wrap:anywhere}
+.tg-profile-back{border:0;background:transparent;color:var(--link);font-weight:700;padding:0;min-height:34px;text-align:left}
+.tg-profile-more-btn{font-size:21px;min-width:44px;min-height:44px}
+.tg-profile-debt{margin:13px 0;color:var(--muted);display:grid;gap:3px}.tg-profile-debt strong{font-size:clamp(22px,6vw,32px);color:var(--fg)}
+.tg-profile-actions,.tg-profile-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tg-profile-tabs button,.tg-profile-actions button{min-height:44px;padding-inline:6px}
+.tg-profile-tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.tg-profile .customer-orders>h3{display:none}.tg-profile .customer-payments h3{margin-top:0}
+.tg-recovery-list{display:grid;gap:8px;margin-top:10px}.tg-recovery-row{padding:12px;border:1px solid var(--border);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.tg-recovery-row>strong{display:block}.tg-recovery-row>p{margin:5px 0 9px;font-size:.875rem}.tg-recovery-actions{display:flex;gap:6px;flex-wrap:wrap}.tg-recovery-actions button{min-height:42px}
+.tg-recovery .tg-recovery-nav,.tg-profile-menu{display:grid;gap:8px}.tg-profile-menu h3{margin:8px 0 0}.tg-profile-menu button{text-align:left}
+.tg-data .tg-recovery-entry{margin-top:8px}.tg-recovery details{padding-top:12px}
+</style><script>(function(){
+'use strict';
+function currentSyncLabel(){
+ return document.getElementById('headerSync')?.getAttribute('aria-label')||'Chưa xác nhận trạng thái đồng bộ';
+}
+const syncHeader=document.getElementById('headerSync');
+if(syncHeader)new MutationObserver(()=>{
+ const label=document.getElementById('tg-data-sync-label');
+ if(label)label.textContent=currentSyncLabel();
+}).observe(syncHeader,{attributes:true,attributeFilter:['aria-label']});
+const icons='<svg class="tg-theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.2a8.9 8.9 0 0 1-10-10 9 9 0 1 0 10 10Z"/></svg><svg class="tg-theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+Object.assign(WORKSHOP_THEMES,{
+ light:['Sáng','#f5f3ee','#ffffff','#1b2634','#4f5e70','#d9dce2','#f9f7f2','#916224','#ffffff','#284b78','#982d35','#205c41'],
+ graphite:['Tối','#121720','#1d2632','#f4f6fa','#bac7d7','#3a4657','#171e28','#f2cc86','#22190e','#c4dafa','#ffb6b8','#a9e2bd']
+});
+const oldTheme=setWorkshopTheme;
+function applyLabel(){
+ const light=document.body.dataset.theme==='light';
+ document.documentElement.style.colorScheme=light?'light':'dark';
+ const b=document.getElementById('tg-quick-theme');
+ if(b){b.setAttribute('aria-label',light?'Bật giao diện tối':'Bật giao diện sáng');b.title=b.getAttribute('aria-label');}
+}
+setWorkshopTheme=function(...args){oldTheme(...args);applyLabel()};
+function mountHeader(){
+ const container=document.querySelector('.ov11-header-actions')||document.querySelector('body>header');
+ if(container&&!document.getElementById('tg-quick-theme')){
+  const b=document.createElement('button');b.type='button';b.id='tg-quick-theme';b.innerHTML=icons;
+  b.addEventListener('click',()=>setWorkshopTheme(document.body.dataset.theme==='light'?'graphite':'light',true));
+  const sync=container.querySelector('#headerSync');
+  container.insertBefore(b,sync);
+ }
+ applyLabel();
+}
+let chosen;
+try{chosen=localStorage.getItem('tg-theme-v219')}catch{}
+setWorkshopTheme(Object.hasOwn(WORKSHOP_THEMES,chosen)?chosen:(matchMedia('(prefers-color-scheme: light)').matches?'light':'graphite'));
+mountHeader();
+const tile=(title,hint,action,primary=false)=>'<button type="button" class="btn tg-data-tile '+(primary?'primary':'')+'" onclick="'+action+'"><b>'+title+'</b><small>'+hint+'</small></button>';
+const btn=(title,action)=>'<button type="button" class="btn" onclick="'+action+'">'+title+'</button>';
+const readonlyBtn=(title,action)=>btn(title,action).replace('<button','<button data-integrity-readonly');
+const pick=id=>"document.getElementById('"+id+"').click()";
+
+const customerPanels=new Map();
+const beforeOpenCustomer=openCustomer;
+openCustomer=function(pid,...args){if(pid!==selectedCustomer||current!=='customer-detail')customerPanels.delete(pid);return beforeOpenCustomer(pid,...args);};
+window.tgCustomerPanel=function(pid,key){
+ if(current!=='customer-detail'||selectedCustomer!==pid||!['orders','payments'].includes(key))return;
+ customerPanels.set(pid,key);render();document.querySelector('.tg-profile-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+};
+function customerAction(label,handler){return btn(label,'closeModal(true);'+handler);}
+window.tgCustomerMenu=function(pid){
+ const p=partner(pid);if(!p)return;
+ const k="'"+jsid(pid)+"'";
+ modal('Tùy chọn khách hàng','<div class="tg-profile-menu"><h3>Báo cáo &amp; nhắc nợ</h3>'+
+ customerAction('Bảng thống kê đơn hàng','statement('+k+')')+
+ customerAction('Lịch sử nhắc nợ / Xác nhận đã gửi','showReminderHistory('+k+')')+
+ '<h3>Hồ sơ</h3>'+customerAction('Sửa thông tin','formPartner('+k+')')+
+ (p.note?'<p class="muted"><b>Ghi chú:</b> '+esc(p.note)+'</p>':'')+btn('Đóng','closeModal()')+'</div>');
+};
+const beforeCustomerDetail=customerDetailView;
+customerDetailView=function(pid){
+ const p=partner(pid);if(!p||p.type!=='customer')return beforeCustomerDetail(pid);
+ const k="'"+jsid(pid)+"'", orders=state.orders.filter(o=>o.partnerId===pid), view=customerPanels.get(pid)||'orders';
+ const tabs=[['orders','Đơn hàng'],['payments','Lịch sử thu tiền']].map(([key,title])=>'<button type="button" class="btn" aria-pressed="'+(view===key)+'" onclick="tgCustomerPanel('+k+',\''+key+'\')">'+title+'</button>').join('');
+ return '<div class="tg-profile"><section class="panel"><button type="button" class="tg-profile-back" onclick="tab(\'customers\')">‹ Khách hàng</button>'+
+ '<div class="tg-profile-head"><div><h2>'+esc(p.name)+'</h2><div class="muted">'+([p.phone,p.address].filter(Boolean).map(esc).join(' · ')||'Chưa cập nhật liên hệ')+'</div>'+reminderStatusBadge(pid)+'</div>'+
+ '<button type="button" class="btn tg-profile-more-btn" aria-label="Tùy chọn khách hàng" onclick="tgCustomerMenu('+k+')">⋯</button></div>'+
+ '<div class="tg-profile-debt"><span>Còn phải thu</span><strong>'+money(orders.reduce((n,o)=>n+balance(o),0))+'</strong></div>'+
+ '<div class="tg-profile-actions"><button type="button" class="btn primary" onclick="formMultiPaymentFor('+k+')">Thu tiền</button>'+
+ btn('Nhắc nợ','sendDebtReminder('+k+')')+'</div></section>'+
+ '<div class="tg-profile-tabs" role="group" aria-label="Chi tiết khách hàng">'+tabs+'</div>'+
+ (view==='payments'?customerPaymentsView(pid):'<section class="panel">'+customerOrdersView(pid,orders)+'</section>')+'</div>';
+};
+function recoveryTime(at){
+ const d=new Date(at);return Number.isFinite(d.getTime())&&at?d.toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}):'Chưa rõ thời điểm';
+}
+function recoveryCounts(data){
+ const count=k=>Array.isArray(data?.[k])?data[k].length:0;
+ return count('partners')+' đối tác · '+count('orders')+' đơn / phiếu · '+count('payments')+' khoản thu / chi'+(count('trash')?' · '+count('trash')+' mục thùng rác':'');
+}
+function recoveryEntry(title,detail,actions){return '<article class="tg-recovery-row"><strong>'+title+'</strong><p class="muted">'+detail+'</p>'+(actions?'<div class="tg-recovery-actions">'+actions+'</div>':'')+'</article>';}
+window.tgRecoveryList=function(){modal('Bản phục hồi trước lần nhập',
+ '<div class="tg-recovery"><p class="muted">Chọn một mốc để xem trước. Chưa có dữ liệu nào thay đổi ở bước này.</p><div class="tg-recovery-list">'+
+ (state.recovery.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(r=>
+ recoveryEntry(esc(recoveryTime(r.at)),(r.summary?esc(r.summary)+'<br>':'')+recoveryCounts(r.data),btn('Xem bản này',"tgRecoveryInspect('"+jsid(r.id)+"')"))).join('')||
+ '<p>Máy này chưa có bản phục hồi trước lần nhập.</p>')+'</div><div class="tg-recovery-actions">'+btn('Đóng','closeModal()')+'</div></div>');};
+window.tgRecoveryBackup=function(rid){
+ const r=state.recovery.find(x=>x.id===rid);if(!r)return;
+ download('TungGiang_CongNo_TruocKhiNhap_'+today()+'.json',JSON.stringify({app:'TungGiang-CongNo',version:2,exportedAt:new Date().toISOString(),data:r.data},null,2),'application/json');
+};
+window.tgRecoveryInspect=function(rid){
+ const r=state.recovery.find(x=>x.id===rid);if(!r)return;
+ const q="'"+jsid(rid)+"'";
+ modal('Xem bản phục hồi','<div class="tg-recovery"><div class="tg-recovery-list">'+
+ recoveryEntry('Bản lúc '+esc(recoveryTime(r.at)),(r.summary?esc(r.summary)+'<br>':'')+recoveryCounts(r.data),'')+
+ recoveryEntry('Sổ đang mở',recoveryCounts(state),'')+'</div>'+
+ '<p class="muted">Quay về mốc này sẽ thay dữ liệu đang mở. Ứng dụng giữ lại một bản của sổ hiện tại trước khi thay.</p>'+
+ '<div class="tg-recovery-actions">'+btn('Quay lại','tgRecoveryList()')+
+ btn('Tải bản này','tgRecoveryBackup('+q+')')+btn('Phục hồi bản này','tgRecoveryConfirm('+q+')')+'</div></div>');
+};
+window.tgRecoveryConfirm=async function(rid){
+ if(!state.recovery.some(r=>r.id===rid))return;
+ // Existing validation, confirmation and commit logic remain authoritative.
+ await restoreRecovery(rid,()=>closeModal(true));
+};
+recoverySearchView=function(){
+ const notes=recoveryNotes.map(n=>'<li>'+esc(n)+'</li>').join('');
+ const old=recoveryCandidates.map((c,i)=>({c,i})).filter(x=>x.c.label!=='Kho hiện tại – bản đang mở');
+ return '<div class="tg-recovery"><section class="panel"><button type="button" class="tg-profile-back" onclick="tab(\'settings\')">‹ Dữ liệu</button>'+
+ '<h2>Tìm dữ liệu cũ</h2><p class="muted">Chỉ tìm trong trình duyệt và địa chỉ web đang mở. Không đọc được dữ liệu trên máy hay trình duyệt khác.</p>'+
+ '<div class="tg-recovery-actions"><button type="button" class="btn primary" onclick="scanLegacyData()" '+(recoveryScanning?'disabled':'')+'>'+(recoveryScanning?'Đang tìm…':'Tìm lại')+'</button>'+
+ btn('Bản trước lần nhập','tgRecoveryList()')+'</div>'+
+ '<h3>Kết quả</h3><p role="status" class="muted">'+(recoveryScanning?'Đang kiểm tra các nguồn trên máy này…':old.length?old.length+' nguồn ngoài sổ đang mở. Chưa khôi phục gì.':'Chưa tìm thấy dữ liệu cũ ngoài sổ đang mở.')+'</p>'+
+ '<div class="tg-recovery-list">'+old.map(({c,i})=>recoveryEntry(esc(c.label),recoveryCounts(c.raw)+(c.error?'<br>Cần đối chiếu: '+esc(c.error):''),btn('Tải bản này','exportRecoveryCandidate('+i+')')+(c.data?btn('Xem trước','applyRecoveryCandidate('+i+')'):''))).join('')+
+ recoveryEntry('Sổ đang mở · để đối chiếu',recoveryCounts(state),'')+'</div>'+
+ (notes?'<details><summary>Chi tiết tìm kiếm</summary><ul>'+notes+'</ul></details>':'')+'</section></div>';
+};
+
+dataSettingsView=function(){
+ const syncText=currentSyncLabel();
+ const syncControl=typeof showDeviceManager==='function'?btn('Chi tiết','showDeviceManager(\'sync\')'):'';
+ return '<div class="data-home tg-data"><section class="panel"><h2>Dữ liệu</h2><p class="muted">Nhập đơn, xuất báo cáo và bảo vệ sổ Công Nợ.</p>'+
+ '<div class="tg-data-sync"><div class="split"><strong id="tg-data-sync-label">'+esc(syncText)+'</strong>'+syncControl+'</div><div class="tg-data-metrics">'+[[state.partners.length,'Đối tác'],[state.orders.length,'Đơn / phiếu'],[state.payments.length,'Thu / chi']].map(([value,label])=>'<div><strong>'+value+'</strong><small>'+label+'</small></div>').join('')+'</div></div>'+
+ '<h3>Làm việc với Excel</h3><div class="tg-data-pair">'+tile('Nhập Excel','Xem trước các đơn trước khi thêm',pick('excelImportFile'),true)+tile('Xuất Excel','Chọn báo cáo hoặc mẫu nhập','tgReviewExcel()')+'</div>'+
+ '<h3>Sao lưu &amp; khôi phục</h3><div class="tg-data-pair">'+tile('Tạo bản sao','Giữ một bản ở nơi an toàn','tgReviewBackup()')+tile('Khôi phục','Xem mục còn thiếu trước khi thêm',pick('importFile'))+'</div>'+
+ '<div class="tg-data-pair tg-recovery-entry">'+tile('Tìm dữ liệu cũ','Trong trình duyệt đang mở','scanLegacyData()')+tile('Bản trước lần nhập',state.recovery.length?state.recovery.length+' mốc phục hồi':'Chưa có mốc phục hồi','tgRecoveryList()')+'</div>'+
+ '<section class="tg-data-card tg-check-card"><h3>Kiểm tra dữ liệu</h3><div id="automaticDataCheck" data-integrity-readonly>'+dataCheckHTML()+'</div></section>'+
+ '<details class="tg-data-card"><summary><b>Công cụ khác</b></summary><div class="tg-data-menu">'+
+ btn('Tải Excel mẫu','exportExcelTemplate()')+btn('Xuất CSV','exportCSV()')+btn('Nhập báo giá từ JSON',pick('quoteInboxFile'))+
+ readonlyBtn('Kiểm tra tệp sao lưu',pick('backupCheckFile'))+readonlyBtn('Xuất báo cáo đối soát','exportIntegrityReport()')+readonlyBtn('Kiểm tra kỹ thuật','showTrialReadiness()')+'</div></details></section></div>';
+};
+window.tgReviewExcel=()=>modal('Xuất Excel','<div class="tg-data-menu">'+btn('Xuất báo cáo Excel','exportExcel()')+btn('Xuất Excel theo mẫu nhập','closeModal(true);showMonthExcelExport()')+btn('Tải Excel mẫu','exportExcelTemplate()')+'</div>');
+window.tgReviewBackup=()=>modal('Tạo bản sao','<p>Tệp sao lưu chưa mã hóa. Anh giữ ở nơi riêng.</p><p class="muted">'+backupStatusText()+'</p><div class="tg-data-menu">'+btn('Bản sao đầy đủ (JSON)','exportData()')+btn('Gói sao lưu JSON + Excel','exportIndependentBackup()')+'</div>');
+let trashKey='any',trashQuery='';
+const trashKinds={any:'Tất cả',partners:'Đối tác',orders:'Đơn / phiếu',payments:'Thu / chi'};
+function trashName(t){
+ const r=t.record;
+ return t.kind==='partners'?r.name:t.kind==='orders'?(r.title||r.code):(r.note||order(r.orderId)?.title||'Giao dịch');
+}
+function trashRows(){
+ const q=TGUIR4.normalize(trashQuery);
+ const seen=new Set();const rs=state.trash.slice().sort((a,b)=>String(b.deletedAt).localeCompare(String(a.deletedAt))).filter(t=>(trashKey==='any'||t.kind===trashKey)&&TGUIR4.normalize([trashName(t),t.record.code,t.record.orderId,trashKinds[t.kind]].join(' ')).includes(q)).filter(t=>{const k=t.paymentCancellationId;if(!k)return true;if(seen.has(k))return false;seen.add(k);return true;});
+ return '<p class="muted" role="status">'+rs.length+' / '+new Set(state.trash.map(t=>t.paymentCancellationId||t.id)).size+' mục</p>'+rs.map(t=>'<article class="tg-trash-row"><div><small>'+esc(trashKinds[t.kind]||'Bản ghi')+' · '+esc(new Date(t.deletedAt).toLocaleDateString('vi-VN'))+'</small><b>'+esc(trashName(t)||'Bản ghi')+'</b>'+(t.record.amount==null?'':'<span>'+money(t.record.amount)+'</span>')+'</div><button class="btn" type="button" data-tg-restore="'+esc(t.id)+'">Khôi phục</button></article>').join('')+(rs.length?'':'<p class="muted">Không có mục phù hợp.</p>');
+}
+trashView=function(){
+ return '<section class="panel tg-trash"><h2>Thùng rác</h2><p class="muted">Xem trước mục cần khôi phục. Không tự xóa vĩnh viễn.</p><input id="tg-trash-search" type="search" class="search" placeholder="Tìm tên, mã đơn hoặc nội dung…" aria-label="Tìm trong Thùng rác" value="'+esc(trashQuery)+'"><div class="tg-trash-tabs" role="group" aria-label="Loại bản ghi">'+Object.entries(trashKinds).map(([k,label])=>'<button type="button" class="btn" aria-pressed="'+(trashKey===k)+'" data-tg-trash-kind="'+k+'">'+label+'</button>').join('')+'</div><div id="tg-trash-rows">'+trashRows()+'</div></section>';
+};
+document.addEventListener('input',e=>{if(e.target.id==='tg-trash-search'){trashQuery=e.target.value;document.getElementById('tg-trash-rows').innerHTML=trashRows()}});
+document.addEventListener('click',e=>{
+ const k=e.target.closest('[data-tg-trash-kind]');
+ if(k){trashKey=k.dataset.tgTrashKind;for(const b of document.querySelectorAll('[data-tg-trash-kind]'))b.setAttribute('aria-pressed',String(k===b));document.getElementById('tg-trash-rows').innerHTML=trashRows();return}
+ const b=e.target.closest('[data-tg-restore]');
+ if(b){
+  const item=state.trash.find(x=>x.id===b.dataset.tgRestore);if(!item)return;
+  if(item.paymentCancellationId){void restoreTrash(item.id);return;}
+  try{TGSafety.restore(structuredClone(state),item.id)}catch(err){return modal('Chưa thể khôi phục','<p>'+esc(err.message)+'</p>')}
+  modal('Xem trước khôi phục','<p><b>'+esc(trashName(item)||'Bản ghi')+'</b></p><p>'+esc(trashKinds[item.kind]||'')+(item.record.amount==null?'':' · '+money(item.record.amount))+'</p><p>Khoản phải thu hoặc phải trả sẽ được tính lại theo sổ.</p><div class="foot">'+btn('Quay lại','closeModal()')+'<button type="button" class="btn primary" data-tg-restore-yes="'+esc(item.id)+'">Xác nhận khôi phục</button></div>');
+ }
+ const yes=e.target.closest('[data-tg-restore-yes]');
+ if(yes){const tid=yes.dataset.tgRestoreYes;if(closeModal(true)!==false)void restoreTrash(tid,true)}
+});
+})();
+</script><script>init().then(()=>render()).catch(err=>{document.getElementById('content').innerHTML='<p>Không thể khởi động ứng dụng: '+esc(err.message)+'</p><button class="btn" data-integrity-readonly onclick="showIntegrityReport()">Kiểm tra toàn vẹn dữ liệu</button><button class="btn" data-integrity-readonly onclick="exportIntegrityReport()">Xuất báo cáo đối soát</button>';console.error(err)});</script><script>
 let waitingAppWorker=null;
-const APP_VERSION='2.4.9';
+const APP_VERSION='2.5.0';
 let remoteAppVersion=null;
 let versionCheckBusy=false;
 async function checkAppVersion(){
