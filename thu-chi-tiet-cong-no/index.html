@@ -806,7 +806,7 @@ function home(){
  '<h2 class="d-title">Sao lưu & khôi phục</h2><div class="d-pair">'+tile('Tạo bản sao','Giữ một bản ở nơi an toàn','backup')+tile('Khôi phục','Xem mục còn thiếu trước khi thêm','restore')+'</div>'+
  '<div class="card d-check"><div><h3>Kiểm tra dữ liệu</h3><p class="sub">Tìm bất thường. Không tự sửa sổ.</p></div>'+button('Kiểm tra','check')+'</div>'+
  '<details class="fold d-extra" id="d-more"><summary><b>Công cụ khác</b></summary><div class="fold-body d-group">'+
- '<p class="caps">Tệp và định dạng khác</p><div class="d-menu">'+menu('Tải Excel mẫu','excel-template')+menu('Xuất CSV','csv')+menu('Nhập báo giá từ JSON','quote-json')+menu('Bổ sung chi tiết đơn từ JSON','detail-json')+'</div>'+
+ '<p class="caps">Tệp và định dạng khác</p><div class="d-menu">'+menu('Tải Excel mẫu','excel-template')+menu('Xuất CSV','csv')+menu('Nhập báo giá từ JSON','quote-json')+'</div>'+
  '<p class="caps">Đối chiếu & hỗ trợ</p><div class="d-menu">'+menu('Kiểm tra tệp sao lưu','backup-check')+menu('Xuất báo cáo đối soát','audit-out')+menu('Tìm dữ liệu cũ trên máy này','legacy')+menu('Bản phục hồi trước lần nhập','restore-points')+menu('Xem thông tin kỹ thuật','tech')+'</div></div></details>'+
  '<p class="footnote">Bản thử chỉ dùng dữ liệu mẫu. Không chọn tệp thật, không kết nối và không thay đổi sổ Công Nợ.</p></section>';
 }
@@ -819,7 +819,6 @@ const common={
  'excel-template':['Tải Excel mẫu','Mở mẫu Excel để nhập theo cấu trúc có sẵn. Bản thử không tải tệp.'],
  csv:['Xuất CSV','Tệp bảng đơn giản để lọc hoặc tính tiếp; không dùng thay cho bản sao lưu.'],
  'quote-json':['Nhập báo giá từ JSON','Báo giá được xem trước trong Hộp thư. Chưa tạo công nợ cho đến khi tiếp nhận.'],
- 'detail-json':['Bổ sung chi tiết đơn từ JSON','Xem bản ghi khớp trước khi bổ sung chi tiết những đơn đã có.'],
  'backup-check':['Kiểm tra tệp sao lưu','Đọc và kiểm tra tệp mà không nhập vào sổ. Không chọn tệp thật trên bản thử.'],
  'audit-out':['Xuất báo cáo đối soát','Xuất kết quả kiểm tra để lưu đối chiếu; không chỉnh dữ liệu.'],
  legacy:['Tìm dữ liệu cũ trên máy này','Chỉ tìm kho cũ và các bản phục hồi trên trình duyệt đang dùng. Không đọc được kho của máy khác. Không tự đưa dữ liệu tìm thấy vào sổ.'],
