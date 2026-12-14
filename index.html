@@ -669,7 +669,7 @@ window.tgCustomerMenu=function(pid){
  customerAction('Bảng thống kê đơn hàng','statement('+k+')')+
  customerAction('Lịch sử nhắc nợ / Xác nhận đã gửi','showReminderHistory('+k+')')+
  '<h3>Hồ sơ</h3>'+customerAction('Sửa thông tin','formPartner('+k+')')+
- (p.note?'<p class="muted"><b>Ghi chú:</b> '+esc(p.note)+'</p>':'')+'</div>');
+ (p.note?'<p class="muted"><b>Ghi chú:</b> '+esc(p.note)+'</p>':'')+btn('Đóng','closeModal()')+'</div>');
 };
 const beforeCustomerDetail=customerDetailView;
 customerDetailView=function(pid){
@@ -697,7 +697,7 @@ window.tgRecoveryList=function(){modal('Bản phục hồi trước lần nhập
  '<div class="tg-recovery"><p class="muted">Chọn một mốc để xem trước. Chưa có dữ liệu nào thay đổi ở bước này.</p><div class="tg-recovery-list">'+
  (state.recovery.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))).map(r=>
  recoveryEntry(esc(recoveryTime(r.at)),(r.summary?esc(r.summary)+'<br>':'')+recoveryCounts(r.data),btn('Xem bản này',"tgRecoveryInspect('"+jsid(r.id)+"')"))).join('')||
- '<p>Máy này chưa có bản phục hồi trước lần nhập.</p>')+'</div></div>');};
+ '<p>Máy này chưa có bản phục hồi trước lần nhập.</p>')+'</div><div class="tg-recovery-actions">'+btn('Đóng','closeModal()')+'</div></div>');};
 window.tgRecoveryBackup=function(rid){
  const r=state.recovery.find(x=>x.id===rid);if(!r)return;
  download('TungGiang_CongNo_TruocKhiNhap_'+today()+'.json',JSON.stringify({app:'TungGiang-CongNo',version:2,exportedAt:new Date().toISOString(),data:r.data},null,2),'application/json');
