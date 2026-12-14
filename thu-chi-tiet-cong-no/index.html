@@ -389,7 +389,7 @@ const a=document.getElementById('app');
 const nav=document.createElement('nav');nav.className='s-demo-nav';
 const mode=new URLSearchParams(location.search).get('muc')||'';
 const active=mode==='ncc';
-nav.setAttribute('aria-label','Các mục bản thử');nav.innerHTML=[['','Khách hàng'],['don','Đơn hàng'],['ncc','Nhà cung cấp'],['rac','Thùng rác']].map(([id,label])=>'<a href="'+(id?'?muc='+id:'./')+'" '+((mode===id||mode==='hoso'&&!id)?'aria-current="page"':'')+'>'+label+'</a>').join('');a.before(nav);
+nav.setAttribute('aria-label','Các mục bản thử');nav.innerHTML=[['','Khách hàng'],['don','Đơn hàng'],['ncc','Nhà cung cấp'],['rac','Thùng rác'],['dulieu','Dữ liệu']].map(([id,label])=>'<a href="'+(id?'?muc='+id:'./')+'" '+((mode===id||mode==='hoso'&&!id)?'aria-current="page"':'')+'>'+label+'</a>').join('');a.before(nav);
 if(!active)return;
 const seed=[
 {id:'PN-053',date:'2026-12-08',name:'Ván MDF và plywood',paid:1000000,items:[
@@ -673,5 +673,81 @@ app.addEventListener('click',ev=>{
  }
 });
 show();
+})();
+</script>
+<style>
+.rp-row{grid-template-columns:minmax(0,1fr) 108px;gap:6px;padding-right:7px}.rp-row .rp-status,.rp-profile .rp-status{box-sizing:border-box;width:108px;height:34px;min-height:34px;padding:0 5px;font-size:11.5px;justify-self:end;white-space:nowrap}.rp-status.rp-recent{position:relative}.rp-status.rp-recent::after{content:"";position:absolute;inset:-5px 0}.s-demo-nav{grid-template-columns:repeat(5,minmax(0,1fr))}.s-demo-nav a{padding-inline:3px}
+.d-headline{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;margin:17px 0 13px}.d-headline h1{font-size:clamp(24px,7vw,30px)}.d-page .card{padding:13px}.d-sync{background:linear-gradient(140deg,#222d33,#20252f 65%);border-color:#465d54}.d-sync strong{color:var(--lime);font-size:14px}.d-chip{display:flex;align-items:center;gap:6px}.d-chip i{width:8px;height:8px;background:#a1dcb6;border-radius:50%}.d-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px; border-top:1px solid var(--line);padding-top:11px;margin-top:11px}.d-metric b,.d-metric small{display:block}.d-metric b{font-size:18px;font-variant-numeric:tabular-nums}.d-metric small{color:var(--muted);font-size:11px;line-height:1.3}.d-title{font-size:15px;margin:16px 0 7px}.d-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.d-tile{border:1px solid #475369;border-radius:11px;background:#242d3a;text-align:left;color:var(--txt);padding:10px;min-width:0;min-height:82px}.d-tile b,.d-tile span{display:block}.d-tile b{margin-bottom:4px;font-size:14px}.d-tile span{color:var(--muted);font-size:12px;line-height:1.3}.d-tile.primary{background:#3d3122;border-color:#9b7d48}.d-tile.primary b{color:var(--gold)}.d-check{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:10px}.d-check .btn{flex:none}.d-extra{margin-top:12px}.d-extra summary{min-height:40px}.d-group .caps{margin:14px 0 5px}.d-menu{display:grid;gap:5px}.d-menu .btn{text-align:left;display:flex;justify-content:space-between;gap:7px}.d-menu .btn span{color:var(--muted)}.d-sheet{line-height:1.46}.d-sheet p+p{margin-top:7px}.d-sheet .card{margin-top:10px}.d-end{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.d-end .btn{flex:1 1 auto}.d-state{color:var(--lime)}.d-risk{color:var(--gold)}.d-row{align-items:flex-start;margin:6px 0}.d-row span{min-width:0}.d-row strong{white-space:nowrap}.d-items{padding-left:20px;color:var(--muted);margin:9px 0}
+</style>
+<script>
+(()=>{
+if(new URLSearchParams(location.search).get('muc')!=='dulieu')return;
+const app=document.getElementById('app'),info=document.getElementById('info');
+const out=document.getElementById('infoBody'),hdr=document.getElementById('infoTitle');
+const dState={orders:12,partners:5,payments:6,excel:false,restored:false,backup:false,lastCheck:false,checked:false};
+let stage='',announce='';
+const button=(label,action,type='ghost')=>'<button type="button" class="btn '+type+'" data-d="'+action+'">'+label+'</button>';
+const tile=(label,detail,action,primary=false)=>'<button class="d-tile '+(primary?'primary':'')+'" type="button" data-d="'+action+'"><b>'+label+'</b><span>'+detail+'</span></button>';
+const row=(label,value)=>'<div class="row d-row"><span>'+label+'</span><strong>'+value+'</strong></div>';
+const end=(...a)=>'<div class="d-end">'+a.join('')+'</div>';
+const back=(type='d-close')=>button('Quay lại',type);
+const box=s=>'<div class="card">'+s+'</div>';
+const menu=(label,action)=>'<button type="button" class="btn ghost" data-d="'+action+'">'+label+'<span aria-hidden="true">›</span></button>';
+function home(){
+ const snapshot=(k,l)=>'<div class="d-metric"><b>'+dState[k]+'</b><small>'+l+'</small></div>';
+ app.innerHTML='<section class="d-page"><div class="d-headline"><div><h1>Dữ liệu</h1><p class="sub">Nhập đơn, xuất báo cáo và bảo vệ sổ Công Nợ.</p></div></div>'+
+ (announce?'<p class="toast" role="status">'+announce+'</p>':'')+
+ '<section class="card d-sync"><div class="row"><div><div class="d-chip"><i aria-hidden="true"></i><strong>Đã đồng bộ</strong></div><p class="sub">'+(dState.checked?'Vừa kiểm tra trạng thái mẫu':'Trạng thái minh họa trên máy này')+'</p></div>'+button('Chi tiết','sync')+'</div>'+
+ '<div class="d-metrics">'+snapshot('partners','Đối tác')+snapshot('orders','Đơn / phiếu')+snapshot('payments','Thu / chi')+'</div></section>'+
+ '<h2 class="d-title">Làm việc với Excel</h2><div class="d-pair">'+tile('Nhập Excel','Xem trước các đơn trước khi thêm','import',true)+tile('Xuất Excel','Chọn báo cáo hoặc mẫu nhập','export')+'</div>'+
+ '<h2 class="d-title">Sao lưu & khôi phục</h2><div class="d-pair">'+tile('Tạo bản sao','Giữ một bản ở nơi an toàn','backup')+tile('Khôi phục','Xem mục còn thiếu trước khi thêm','restore')+'</div>'+
+ '<div class="card d-check"><div><h3>Kiểm tra dữ liệu</h3><p class="sub">Tìm bất thường. Không tự sửa sổ.</p></div>'+button('Kiểm tra','check')+'</div>'+
+ '<details class="fold d-extra" id="d-more"><summary><b>Công cụ khác</b></summary><div class="fold-body d-group">'+
+ '<p class="caps">Tệp và định dạng khác</p><div class="d-menu">'+menu('Tải Excel mẫu','excel-template')+menu('Xuất CSV','csv')+menu('Nhập báo giá từ JSON','quote-json')+menu('Bổ sung chi tiết đơn từ JSON','detail-json')+'</div>'+
+ '<p class="caps">Đối chiếu & hỗ trợ</p><div class="d-menu">'+menu('Kiểm tra tệp sao lưu','backup-check')+menu('Xuất báo cáo đối soát','audit-out')+menu('Tìm dữ liệu cũ trên máy này','legacy')+menu('Bản phục hồi trước lần nhập','restore-points')+menu('Xem thông tin kỹ thuật','tech')+'</div></div></details>'+
+ '<p class="footnote">Bản thử chỉ dùng dữ liệu mẫu. Không chọn tệp thật, không kết nối và không thay đổi sổ Công Nợ.</p></section>';
+}
+function render(title,body){
+ hdr.textContent=title;out.innerHTML='<div class="d-sheet">'+body+'</div>';
+ if(!info.open)info.showModal();
+}
+function result(msg){announce=msg;info.close();stage='';home();app.querySelector('.toast')?.setAttribute('tabindex','-1');app.querySelector('.toast')?.focus();}
+const common={
+ 'excel-template':['Tải Excel mẫu','Mở mẫu Excel để nhập theo cấu trúc có sẵn. Bản thử không tải tệp.'],
+ csv:['Xuất CSV','Tệp bảng đơn giản để lọc hoặc tính tiếp; không dùng thay cho bản sao lưu.'],
+ 'quote-json':['Nhập báo giá từ JSON','Báo giá được xem trước trong Hộp thư. Chưa tạo công nợ cho đến khi tiếp nhận.'],
+ 'detail-json':['Bổ sung chi tiết đơn từ JSON','Xem bản ghi khớp trước khi bổ sung chi tiết những đơn đã có.'],
+ 'backup-check':['Kiểm tra tệp sao lưu','Đọc và kiểm tra tệp mà không nhập vào sổ. Không chọn tệp thật trên bản thử.'],
+ 'audit-out':['Xuất báo cáo đối soát','Xuất kết quả kiểm tra để lưu đối chiếu; không chỉnh dữ liệu.'],
+ legacy:['Tìm dữ liệu cũ trên máy này','Chỉ tìm kho cũ và các bản phục hồi trên trình duyệt đang dùng. Không đọc được kho của máy khác. Không tự đưa dữ liệu tìm thấy vào sổ.'],
+ 'restore-points':['Bản phục hồi trước lần nhập','Xem các mốc ứng dụng đã lưu trước khi nhập dữ liệu. Đây là thao tác riêng, không phải khôi phục từng bản ghi trong Thùng rác.'],
+ tech:['Thông tin kỹ thuật','Thông tin lưu trữ, phiên bản và chẩn đoán chỉ mở khi cần kiểm tra hoặc hỗ trợ.']
+};
+function open(key){
+ stage=key;
+ if(key==='sync')return render('Thiết bị & đồng bộ','<strong class="d-state">Đã đồng bộ</strong><p class="sub">Không có thay đổi đang chờ gửi trong tình huống mẫu.</p>'+box(row('Thiết bị này','S24 mẫu')+row('Trạng thái','Đã kết nối'))+end(back(),button('Kiểm tra lại mẫu','sync-check','gold')));
+ if(key==='import')return render('Nhập Excel','<p>Mở tệp tháng và xem trước số đơn, số tiền trước khi nhập.</p><p class="sub">Dùng tệp giả có sẵn để thử, không cần tải tệp lên.</p>'+end(back(),button('Dùng tệp Excel mẫu','import-review','gold')));
+ if(key==='import-review')return render('Xem trước nhập Excel',dState.excel?'<p>Tệp này đã được nhập trong bản thử. Không thêm lần nữa.</p>'+end(back('import')):'<b>Đơn tháng 12 · Tệp mẫu</b>'+box(row('Khách mới','1')+row('Đơn mới','3')+row('Tổng giá trị','7.450.000 ₫'))+'<p class="sub">Chỉ nhập khi anh xác nhận. Đây không phải dữ liệu thật.</p>'+end(back('import'),button('Thử nhập 3 đơn','import-apply','gold')));
+ if(key==='export')return render('Xuất Excel','<p>Chọn mục đích dùng tệp.</p><div class="d-menu rp-note">'+menu('Xuất Excel báo cáo','export-report')+menu('Xuất Excel theo mẫu nhập','export-month')+menu('Tải Excel mẫu trống','excel-template')+'</div>');
+ if(key==='export-report'||key==='export-month')return render(key==='export-report'?'Excel báo cáo':'Excel theo mẫu nhập','<p>'+(key==='export-report'?'Bảng công nợ để xem và đối chiếu trên Excel.':'Tệp theo cấu trúc mẫu để tiếp tục xử lý hoặc nhập lại khi cần.')+'</p><p class="sub">Bản thử chỉ minh họa bước chọn, chưa tạo tệp xuất.</p>'+end(back('export')));
+ if(key==='backup')return render('Tạo bản sao','<p>Lưu bản sao riêng trước những lần nhập hoặc chỉnh sửa lớn.</p>'+box('<b>Bản sao đầy đủ (JSON)</b><p class="sub">Dùng để phục hồi. Tệp không mã hóa, anh giữ riêng.</p>'+end(button('Thử tạo bản sao JSON','backup-sample','gold')))+box('<b>Gói sao lưu JSON + Excel</b><p class="sub">Có bản sao để phục hồi và bảng để đối chiếu.</p>'+end(button('Thử tạo gói sao lưu','backup-bundle'))));
+ if(key==='restore')return render('Khôi phục từ bản sao','<p>Kiểm tra nội dung và chỉ thêm mục còn thiếu sau khi anh xác nhận. Không thay toàn bộ sổ.</p>'+end(back(),button('Xem bản sao mẫu','restore-review','gold')));
+ if(key==='restore-review')return render('Xem trước khôi phục',dState.restored?'<p>Đơn trong bản sao đã có trong bản thử. Không thêm lần nữa.</p>'+end(back('restore')):box(row('Đơn còn thiếu','1')+row('Mục đã có','4 · bỏ qua')+row('Bản ghi bị ghi đè','0'))+'<p class="sub">Khôi phục mẫu sẽ chỉ thêm 1 đơn. Dữ liệu thật không thay đổi.</p>'+end(back('restore'),button('Thử khôi phục 1 đơn','restore-apply','gold')));
+ if(key==='check'){dState.lastCheck=true;return render('Kiểm tra dữ liệu','<strong class="d-state">Không phát hiện bất thường trong mẫu</strong><ul class="d-items"><li>Không trùng mã đơn</li><li>Không có khoản trả vượt giá trị đơn</li><li>Không có đơn đã hủy còn thanh toán</li></ul><p>Kiểm tra chỉ đọc, không tự sửa sổ.</p>'+end(button('Đóng','d-close','gold')));}
+ if(common[key]){const [title,body]=common[key];return render(title,'<p>'+body+'</p><p class="sub">Bản thử chỉ minh họa.</p>'+end(button('Đóng','d-close','gold')));}
+}
+document.addEventListener('click',event=>{
+ const el=event.target.closest('button[data-d]');if(!el)return;
+ const key=el.dataset.d;
+ if(key==='d-close'){info.close();stage='';return;}
+ if(key==='sync-check'&&stage==='sync'){dState.checked=true;return result('Đã kiểm tra trạng thái đồng bộ mẫu.');}
+ if(key==='import-apply'&&stage==='import-review'&&!dState.excel){dState.orders+=3;dState.partners++;dState.excel=true;return result('Đã nhập 3 đơn và 1 khách trong bản thử.');}
+ if(key==='restore-apply'&&stage==='restore-review'&&!dState.restored){dState.orders++;dState.restored=true;return result('Đã khôi phục 1 đơn trong bản thử.');}
+ if((key==='backup-sample'||key==='backup-bundle')&&stage==='backup'){
+   dState.backup=true;return result(key==='backup-sample'?'Đã mô phỏng tạo bản sao JSON. Bản thử không tải tệp.':'Đã mô phỏng tạo gói JSON + Excel. Bản thử không tải tệp.');
+ }
+ open(key);
+});
+home();
 })();
 </script></body></html>
