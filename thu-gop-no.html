@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Thử gộp nợ theo ngày</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui;color:#242921;background:#f0ede4}main{max-width:750px;margin:auto;padding:14px}header{background:#272721;color:#fff;padding:15px;border-radius:12px 12px 0 0}small{color:#f0cf7e}h1{margin:.3rem 0;font-size:21px}form{display:flex;align-items:end;gap:7px;flex-wrap:wrap;background:#fff;padding:11px;border-radius:0 0 12px 12px}label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:650}input,button,a.download{font:inherit;color:inherit;min-height:42px;padding:7px 10px;border:1px solid #c8c3b6;border-radius:8px;background:#fff}button.primary{background:#eac87b;border-color:#daba68;font-weight:650}p{font-size:14px;margin:.7rem 0}.img{width:100%;height:auto;display:block;background:#fff;border-radius:4px;margin-bottom:6px}a.download{display:inline-flex;align-items:center;margin:0 0 12px}
+</style></head><body><main>
+<header><small>CÔNG NỢ · BẢN THỬ RIÊNG</small><h1>Gộp nợ theo ngày</h1><div>Khách mẫu · Không kết nối sổ thật</div></header>
+<form id="chot"><label for="cut">Gộp đến hết ngày<input type="date" id="cut" value="2026-09-30" required></label><button class="primary">Xem bảng gộp</button><button type="button" id="full">Xem đầy đủ</button></form>
+<p id="status" role="status">Đang tạo ảnh…</p><div id="pages"></div></main>
+<script>
+const demoId='khach-mau',demoPartner={id:demoId,type:'customer',name:'Khách mẫu'},oldTitles=['Vách CNC hoa sen','Nền hậu phủ bì','Diềm CNC 3 bề','Bộ 4 góc chỉ + triện','Tấm nóc CNC','Vách ngăn phòng thờ','Tấm ốp lưng','Cửa võng CNC','Phào nẹp khung','Vách CNC hoa vạn'];
+const state={partners:[demoPartner],orders:oldTitles.map((title,i)=>({id:'don'+i,partnerId:demoId,title,amount:2000000,quantity:1,unit:'bộ',created:'2026-09-'+String(i*2+3).padStart(2,'0')})),payments:[],audit:[]};
+state.orders.push({id:'moi',partnerId:demoId,title:'Bộ vách CNC + phào ốp',amount:5000000,quantity:1,unit:'bộ',created:'2026-10-03'});
+state.payments=state.orders.slice(0,6).map((o,i)=>({id:'ck-'+i,orderId:o.id,amount:2000000,date:'2026-09-30',method:'Chuyển khoản',note:'Khách chuyển khoản',paymentGroupId:'ck-gop',paymentGroupSize:6}));
+state.payments.push({id:'ck-moi',orderId:'moi',amount:3000000,date:'2026-10-08',method:'Chuyển khoản',note:'Khách chuyển khoản',enteredAt:'2026-10-08T04:00:00.000Z'});
+function partner(id){return state.partners.find(p=>p.id===id)}
+function balance(o){return o.amount-state.payments.filter(p=>p.orderId===o.id).reduce((sum,p)=>sum+p.amount,0)}
+function friendlyPaymentNote(p){return p.note}
+function excelDate(s){const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)?d.toISOString().slice(0,10):''}
+function today(){return '2026-12-14'}
+function date(s){return s.split('-').reverse().join('/')}
+function money(n){return n.toLocaleString('vi-VN')+' ₫'}
+function paymentsCardsView(){} function formPayment(){} function removePayment(){} function restoreTrash(){} function trashView(){}
+</script>
+<script src="./payment-groups.js"></script><script src="./statement-export.js"></script><script src="./report-tools.js"></script><script src="./scroll-statement.js"></script>
+<script>
+let seq=0,urls=[];
+async function show(cutoff){
+ const token=++seq,status=document.getElementById('status'),pages=document.getElementById('pages');
+ urls.forEach(u=>URL.revokeObjectURL(u));urls=[];pages.replaceChildren();status.textContent='Đang tạo ảnh…';
+ try{
+  const d=customerStatementData(demoId),r=await scrollStatementPNGs(d,state,cutoff);
+  if(token!==seq)return;
+  status.textContent=cutoff?'Đã gộp đến '+date(cutoff)+'. Các mục phát sinh sau mốc vẫn hiện riêng.':'Bảng đầy đủ của kỳ còn nợ.';
+  r.files.forEach((file,i)=>{const url=URL.createObjectURL(file);urls.push(url);const img=new Image();img.src=url;img.className='img';img.alt='Ảnh bảng công nợ mẫu, trang '+(i+1);const a=document.createElement('a');a.className='download';a.href=url;a.download='BangCuon_Mau_'+(i+1)+'.png';a.textContent='Tải PNG mẫu';pages.append(img,a)});
+ }catch(err){if(token===seq)status.textContent='Chưa tạo được ảnh: '+err.message}
+}
+const cut=document.getElementById('cut');cut.max=today();
+document.getElementById('chot').onsubmit=e=>{e.preventDefault();show(cut.value)};
+document.getElementById('full').onclick=()=>show('');
+show(cut.value);
+</script></body></html>
