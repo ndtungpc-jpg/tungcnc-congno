@@ -552,7 +552,7 @@ supplierDemo={results(opts){
  const rows=suppliers.map(p=>({p,id:p.id,name:p.name,value:p.invoices.reduce((n,o)=>n+total(o),0),debt:p.invoices.reduce((n,o)=>n+due(o),0),date:p.invoices.map(o=>o.date).sort().at(-1)||'',late:p.invoices.some(o=>due(o)>0&&o.deadline&&o.deadline<localDate())}))
  .filter(x=>(opts.status==='all'||(opts.status==='open'?x.debt>0:x.debt<=0&&x.p.invoices.length))&&(opts.late==='any'||(opts.late==='yes')===x.late)&&fMatch([x.name,x.p.address,...x.p.invoices.flatMap(o=>[o.id,o.name])],opts.q,x.p.phone))
  .sort((x,y)=>fSortCmp(opts.sort,x,y));
- return '<p class="r4-count" role="status">'+rows.length+' / '+suppliers.length+' bản ghi</p>'+(rows.length?'<div class="r4-rows">'+rows.map(({p,debt})=>'<article class="r4-row"><button type="button" class="r4-open" data-s="open-supplier" data-id="'+p.id+'">'+oldListIcon('person')+'<span class="r4-body"><strong>'+E(p.name)+'</strong><span class="r4-partner-summary"><span>'+p.invoices.length+' đơn ·</span><b>'+money(debt)+'</b></span></span></button><span class="r4-status"><span class="r4-badge '+(debt?'neutral':'paid')+'">'+(debt?'Còn nợ':'Đã thanh toán')+'</span></span>'+oldListMenu(p.name,B('Mở hồ sơ','open-supplier','ghost',p.id))+'</article>').join('')+'</div>':'<p class="card muted f-note">Không thấy nhà cung cấp phù hợp.</p>');
+ return '<p class="r4-count" role="status">'+rows.length+' / '+suppliers.length+' bản ghi</p>'+(rows.length?'<div class="r4-rows">'+rows.map(({p,debt})=>'<article class="r4-row"><button type="button" class="r4-open" data-s="open-supplier" data-id="'+p.id+'">'+oldListIcon('person')+'<span class="r4-body"><strong>'+E(p.name)+'</strong><span class="r4-partner-summary"><span>'+p.invoices.length+' đơn ·</span><b>'+money(debt)+'</b></span></span></button><span class="r4-status"><span class="r4-badge '+(debt?'neutral':'paid')+'">'+(debt?'Còn nợ':'Đã thanh toán')+'</span></span>'+oldListMenu(p.name,B('Mở hồ sơ','open-supplier','ghost',p.id)+(debt>0?B('Trả tiền vật tư','pay-supplier','gold',p.id):''))+'</article>').join('')+'</div>':'<p class="card muted f-note">Không thấy nhà cung cấp phù hợp.</p>');
 }};
 function page(){
  const o=current();
@@ -561,24 +561,24 @@ function page(){
  '<section class="card supplier-legacy-totals"><div><span class="caps">Tổng nhập</span><b>'+money(invoices.reduce((n,o)=>n+total(o),0))+'</b></div><div><span class="caps">Đã trả</span><b>'+money(invoices.reduce((n,o)=>n+o.paid,0))+'</b></div><div><span class="caps">Còn phải trả</span><b id="s-balance">'+money(supplierDue())+'</b></div></section>'+
  '<div class="quick s-tabs">'+B('Phiếu nhập ('+invoices.length+')','panel',panel==='invoices'?'gold':'ghost','invoices')+B('Thanh toán ('+history.length+')','panel',panel==='payments'?'gold':'ghost','payments')+'</div>'+
  '<div class="s-list">'+(panel==='invoices'?invoices.map(o=>'<button type="button" class="card s-open" data-s="invoice" data-id="'+o.id+'"><div class="row"><strong>'+E(o.name)+'</strong><span>›</span></div><p class="sub">'+o.id+' · '+date(o.date)+' · '+o.items.length+' vật tư</p><div class="row s-payrow"><span class="sub">'+(due(o)?'Còn phải trả':'Đã thanh toán')+'</span><strong class="'+(due(o)?'s-price':'s-status')+'">'+money(due(o))+'</strong></div></button>').join(''):
- history.map(h=>'<details class="s-item"><summary><span>'+date(h.date)+' · '+E(h.method)+' · <strong>'+money(h.amount)+'</strong></span></summary><div class="s-meta">'+h.parts.map(p=>L(p.id,money(p.amount))).join('')+(h.note?'<p>'+E(h.note)+'</p>':'')+'</div></details>').join(''))+'</div><div class="quick">'+B('+ Nhập hàng','demo-import','gold')+B('+ Trả tiền','pay','ghost','all')+'</div><details class="fold s-note"><summary><b>Xuất đối chiếu</b></summary><div class="fold-body">'+B('In / Lưu PDF','demo-export','ghost')+'</div></details>';
+ history.map(h=>'<details class="s-item"><summary><span>'+date(h.date)+' · '+E(h.method)+' · <strong>'+money(h.amount)+'</strong></span></summary><div class="s-meta">'+h.parts.map(p=>L(p.id,money(p.amount))).join('')+(h.note?'<p>'+E(h.note)+'</p>':'')+'</div></details>').join(''))+'</div><div class="quick">'+B('+ Nhập hàng','demo-import','gold')+(supplierDue()>0?B('Trả tiền vật tư','pay','ghost','all'):'')+'</div><details class="fold s-note"><summary><b>Xuất đối chiếu</b></summary><div class="fold-body">'+B('In / Lưu PDF','demo-export','ghost')+'</div></details>';
  }
  if(view==='invoice')return H('Chi tiết phiếu nhập',o.id+' · '+date(o.date),'profile')+banner()+
  '<section class="card"><h2>'+E(o.name)+'</h2><div class="caps s-note">CÒN PHẢI TRẢ</div><div class="balance">'+money(due(o))+'</div>'+
  L('Tổng tiền phiếu',money(total(o)))+L('Đã trả',money(o.paid))+'</section>'+
  '<h2>Vật tư <small class="muted">('+o.items.length+')</small></h2><div class="s-items">'+o.items.map((x,i)=>'<details class="s-item"><summary><span><strong>'+E(x.name)+'</strong></span><p class="sub">'+x.qty+' '+E(x.unit)+' · '+money(Math.round(x.qty*x.price))+'</p></summary><div class="s-meta">'+E(x.spec)+'<br>Đơn giá: '+money(x.price)+' / '+E(x.unit)+'</div></details>').join('')+'</div>'+
- sticky(B('Sửa phiếu','edit','ghost main')+(due(o)>0?B('Trả phiếu này','pay','gold main',o.id):''));
+ sticky(B('Sửa phiếu','edit','ghost main')+(due(o)>0?B('Trả tiền phiếu này','pay','gold main',o.id):''));
  if(view==='edit')return H('Sửa phiếu nhập',o.id+' · Số đã trả giữ nguyên','invoice')+
  '<section class="card"><label class="field">Tên phiếu<input id="s-name" value="'+E(revision.name)+'"></label></section><h2>Vật tư</h2>'+
  '<div class="s-items">'+revision.items.map((x,i)=>'<details class="s-item" name="supplier-edit"><summary><span>'+E(x.name)+'</span></summary><div class="s-grid s-pad"><label class="field">Tên vật tư<input data-index="'+i+'" data-key="name" value="'+E(x.name)+'"></label><label class="field">Số lượng<input type="number" min="0.01" step="any" inputmode="decimal" data-index="'+i+'" data-key="qty" value="'+x.qty+'"></label><label class="field">Đơn giá (₫)<input type="number" min="0" step="1" inputmode="numeric" data-index="'+i+'" data-key="price" value="'+x.price+'"></label></div></details>').join('')+'</div>'+err()+sticky('<div class="main"><div class="caps">Tổng sau sửa</div><strong id="s-total" class="s-price">'+money(total(revision))+'</strong></div>'+B('Lưu phiếu thử','save-invoice','gold'));
- if(view==='pay')return H(pay.scope==='all'?'Trả tiền NCC':'Trả tiền phiếu',pay.scope==='all'?'Nhà cung cấp mẫu':o.id+' · '+E(o.name),'pay-cancel')+
+ if(view==='pay')return H(pay.scope==='all'?'Trả tiền vật tư':'Trả tiền phiếu',pay.scope==='all'?E(supplier.name):o.id+' · '+E(o.name),'pay-cancel')+
  '<section class="card"><div class="caps">CÒN PHẢI TRẢ</div><div class="due">'+money(cap())+'</div></section>'+
  '<section class="card"><label class="field">Số tiền trả (₫)<input id="s-amount" type="text" inputmode="numeric" value="'+E(pay.amount)+'" placeholder="Nhập số tiền"></label>'+B('Trả đủ','full','ghost fill')+
  '<div class="s-grid"><label class="field">Ngày trả thực tế<input type="date" id="s-date" value="'+E(pay.date)+'"></label><label class="field">Hình thức<select id="s-method">'+['Chuyển khoản','Tiền mặt','Khác'].map(s=>'<option '+(s===pay.method?'selected':'')+'>'+s+'</option>').join('')+'</select></label></div><details class="s-note" '+(pay.note?'open':'')+'><summary>Thêm ghi chú</summary><label class="field">Ghi chú<input id="s-note" value="'+E(pay.note)+'"></label></details>'+err()+'</section>'+
  (pay.scope==='all'?'<p class="sub">Trừ vào phiếu cũ trước. Anh xem lại từng khoản trước khi xác nhận.</p>':'<p class="sub">Chỉ trừ vào phiếu '+o.id+'.</p>')+
  sticky(B('Xem lại khoản trả','review','gold main'));
  const p=plan();
- return H('Xem lại khoản trả','Nhà cung cấp mẫu','pay-back')+
+ return H('Xem lại khoản trả',E(supplier.name),'pay-back')+
  '<section class="card"><div class="caps">SỐ TIỀN TRẢ</div><div class="balance">'+money(p.amount)+'</div><p class="sub">'+date(pay.date)+' · '+E(pay.method)+'</p>'+
  L('Còn phải trả sau khoản này',money(cap()-p.amount),'s-price')+'</section>'+
  '<section class="card"><h2>Trừ vào phiếu</h2>'+p.parts.map(x=>L(x.id+' · '+E(invoices.find(o=>o.id===x.id).name),money(x.amount))).join('')+'</section>'+
@@ -613,7 +613,12 @@ a.addEventListener('click',e=>{
  const k=b.dataset.s,v=b.dataset.id;
  if(k==='demo-import'||k==='demo-export'){popup('Bản thử Nhà cung cấp','<p>Thao tác này không nhập phiếu hoặc xuất dữ liệu thật.</p>');return;}
  if(k==='list'){message='';draw('list');}
- if(k==='open-supplier'){supplier=suppliers.find(p=>p.id===v);invoices=supplier.invoices;history=supplier.history;id=invoices[0]?.id;panel='invoices';message='';draw('profile');}
+ if(k==='open-supplier'||k==='pay-supplier'){
+  const chosen=suppliers.find(p=>p.id===v);if(!chosen)return;
+  supplier=chosen;invoices=supplier.invoices;history=supplier.history;id=invoices[0]?.id;panel='invoices';message='';
+  if(k==='pay-supplier'&&supplierDue()>0){pay={scope:'all',from:'list',amount:'',date:localDate(),method:'Chuyển khoản',note:''};draw('pay');}
+  else draw('profile');
+ }
  if(k==='profile'){message='';draw('profile');}
  if(k==='panel'){panel=v;draw('profile');}
  if(k==='invoice'){if(view==='edit'&&JSON.stringify(revision)!==JSON.stringify(current())&&!window.confirm('Bỏ các thay đổi chưa lưu?'))return;if(v)id=v;message='';draw('invoice');}
@@ -623,8 +628,8 @@ a.addEventListener('click',e=>{
   if(total(revision)<current().paid)return fail('Tổng phiếu không được thấp hơn số đã trả.');
   invoices=invoices.map(o=>o.id===id?revision:o);supplier.invoices=invoices;message='Đã lưu phiếu mẫu. Số đã trả không thay đổi.';draw('invoice');
  }
- if(k==='pay'){if((v==='all'?supplierDue():due(current()))<=0)return;pay={scope:v,amount:'',date:localDate(),method:'Chuyển khoản',note:''};draw('pay');}
- if(k==='pay-cancel')draw(pay.scope==='all'?'profile':'invoice');
+ if(k==='pay'){if((v==='all'?supplierDue():due(current()))<=0)return;pay={scope:v,from:v==='all'?'profile':'invoice',amount:'',date:localDate(),method:'Chuyển khoản',note:''};draw('pay');}
+ if(k==='pay-cancel')draw(pay.from);
  if(k==='pay-back')draw('pay');
  if(k==='full'){pay.amount=cap().toLocaleString('vi-VN');document.getElementById('s-amount').value=pay.amount;}
  if(k==='review'){const p=plan();if(p.error)return fail(p.error);draw('review');}
