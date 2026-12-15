@@ -52,4 +52,5 @@ function showAppearanceDirect(){const key=document.body.dataset.theme;modal('Gia
 const operationMore=moreView;
 moreView=()=>operationMore().replace('<button class="btn" onclick="workshopSettings()">Cài đặt</button>',`<button class="btn" onclick="showAppearanceDirect()">${lucideIcon('palette')} Giao diện</button>`);
 const operationRender=render;let operationLastView=null;
-render=function(){operationRender();if(current==='payments'||current==='received-month')document.getElementById('content').innerHTML=paymentsCardsView(current==='received-month');if(current==='audit')document.getElementById('content').innerHTML=auditCardsView();if(current==='settings'&&operationLastView!=='settings')void runDataCheck();operationLastView=current;};
+globalThis.tgRenderOperationList=()=>current==='payments'||current==='received-month'?paymentsCardsView(current==='received-month'):current==='audit'?auditCardsView():null;
+render=function(){operationRender();if(current==='settings'&&operationLastView!=='settings')void runDataCheck();operationLastView=current;};

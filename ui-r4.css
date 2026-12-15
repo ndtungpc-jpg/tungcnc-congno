@@ -168,3 +168,32 @@ body.ui-r4:not([data-theme=light]):not([data-theme=moss]):not([data-theme=mono])
 .qp-review-list{list-style:none;padding:0;max-height:40dvh;overflow:auto}
 .qp-review-list li{display:flex;align-items:start;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--r4-line)}
 .qp-review-list strong{white-space:nowrap}
+
+/* Compact dashboard quick actions. Uses the same theme and controls as the lists. */
+.ui-r4 .ov11-quick button{min-height:58px;padding:8px 3px;gap:4px}
+.ui-r4 .ov11-quick button svg{width:21px;height:21px}
+.ui-r4 #modal .dialog:has(.tg-action-form,.hot02-create){padding:14px}
+.tg-action-form .fields{gap:8px}
+.tg-action-form .field{min-width:0}
+.tg-action-form .field :is(input:not([type=hidden]),select,textarea){max-width:100%;min-width:0;box-sizing:border-box}
+.tg-action-extra,.tg-material-line{border:1px solid var(--border);border-radius:9px;background:var(--panel);padding:7px 9px}
+.tg-action-extra summary,.tg-material-line summary{cursor:pointer;min-height:32px;padding:3px 0;color:var(--fg)}
+.tg-action-extra[open] summary,.tg-material-line[open] summary{margin-bottom:6px}
+.tg-action-extra>.field{margin:6px 0}
+.tg-material-heading,.tg-material-line summary,.tg-stock-total{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tg-material-heading h3{font-size:15px;margin:0}
+.tg-material-heading{margin:10px 0 6px}
+.tg-material-heading button,.tg-action-foot button{min-height:44px}
+.tg-material-line{margin-bottom:6px;min-width:0}
+.tg-material-line summary>span{overflow-wrap:anywhere;min-width:0}
+.tg-material-line summary output{white-space:nowrap;font-weight:650;margin-left:auto}
+.tg-material-line[open]>.btn{margin-top:6px}
+.tg-stock-total{font-weight:700;padding:8px 0}
+.tg-action-foot{position:sticky;bottom:-14px;z-index:2;background:var(--panel);padding:7px 0 5px;margin-top:8px;border-top:1px solid var(--border)}
+.tg-action-foot .primary{min-width:108px}
+#modal .tg-action-form #hot02CustomerStatus:empty,#modal .tg-action-form #hot02SelectedCustomer[hidden],#modal .tg-action-form .hot03-allocation[hidden]{display:none}
+#modal .tg-action-form #hot02CustomerStatus{font-size:.77rem;margin:4px 0}
+#modal .tg-action-form #multiOrders{margin:8px 0}
+#modal .tg-action-form .hot03-estimate{gap:4px;padding:7px 9px}
+#modal .tg-action-form [data-entry-hint],#modal .tg-action-form>.hint:first-child{font-size:.77rem;margin:2px 0 8px}
+.tg-action-link{border:0;background:none;color:var(--fg);text-decoration:underline;text-underline-offset:3px;padding:8px 0;min-height:40px}
