@@ -36,6 +36,8 @@ const key=v=>v.route+'|'+(v.partner||'');
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 function layers(){
  const active=[], p=popover(), hasReport=report();
+ if(current==='customer-detail'&&typeof customerPanels!=='undefined'&&customerPanels.get(selectedCustomer)==='payments')active.push('customerHistory');
+ if(current==='supplier-detail'&&typeof supplierProfileTabs!=='undefined'&&supplierProfileTabs.get(selectedCustomer)==='payments')active.push('supplierHistory');
  if(p)active.push(p);
  if(selection())active.push('quickSelect');
  if(opened()&&!(hasReport&&document.querySelector('#modal.open #officialReportStatus')))active.push('modal');
@@ -93,6 +95,8 @@ function closeTop(layer){
  if(layer==='report'){root.r42ClosePNG?.();return true;}
  if(layer==='suggestions'){closeSuggestions();return true;}
  if(layer==='modal')return !saving&&closeModal()!==false;
+ if(layer==='customerHistory'){root.tgCustomerPanel?.(selectedCustomer,'orders');return true;}
+ if(layer==='supplierHistory'){root.supplierProfileTab?.(selectedCustomer,'invoices');return true;}
  if(layer==='quickSelect'){root.uiQPCancel?.();return true;}
  if(layer==='filter'||layer==='sort'){root.uiR4Dropdown?.(layer,false);return true;}
  return true;
