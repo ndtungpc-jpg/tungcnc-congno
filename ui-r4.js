@@ -23,11 +23,11 @@ function qpRow(r,html,summary){
  return `<label class="qp-row customer-order-card"><input type="checkbox" data-qp-order="${esc(r.id)}" aria-label="${esc('Chọn '+eligible.title)}" ${qpSelected.has(r.id)?'checked':''} onchange="uiQPChange(this)">${summary}</label>`;
 }
 root.uiQPActive=pid=>qpMode&&qpOwner===pid&&qpCustomer()===pid;
-root.uiQPLeave=pid=>{if(root.uiQPActive(pid))qpReset();};
+root.uiQPLeave=pid=>{if(root.uiQPActive(pid)){qpReset();root.tgNavLayerChanged?.();}};
 root.uiQPCustomerTools=pid=>qpCustomer()===pid?qpTools():'';
 root.uiQPCustomerCard=(pid,o,html,summary)=>qpCustomer()===pid?qpRow(o,html,summary):html;
-root.uiQPStart=()=>{const pid=qpCustomer();if(!pid||saving||!ready)return;qpOwner=pid;qpMode=true;render();};
-root.uiQPCancel=()=>{qpReset();render();};
+root.uiQPStart=()=>{const pid=qpCustomer();if(!pid||saving||!ready)return;qpOwner=pid;qpMode=true;render();root.tgNavLayerChanged?.();};
+root.uiQPCancel=()=>{qpReset();render();root.tgNavLayerChanged?.();};
 root.uiQPChange=input=>{
  const oid=input.dataset.qpOrder;if(!qpMode||qpOwner!==qpCustomer()||!qpOrder(oid))return;
  if(input.checked)qpSelected.add(oid);else qpSelected.delete(oid);
@@ -91,8 +91,24 @@ function context(){const debtRoute=current==='debt-center'||current==='overdue';
 function config(){const c=context();if(!configs.has(c.key))configs.set(c.key,{q:'',sort:c.debtRoute||overviewDebt()?'debtDesc':'new',debt:current==='orders'?'open':'any',overdue:'any',reminded:'any',kind:'any',method:'any',filters:false,search:false});return configs.get(c.key);}
 function businessOrderTime(o){const raw=typeof o.created==='string'?o.created.trim():'';const t=/^\d{4}-\d{2}-\d{2}$/.test(raw)?Date.parse(raw+'T00:00:00Z'):NaN;const dateOnly=Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===raw?raw:null;return {at:null,dateOnly,sortAt:dateOnly?t:-1,status:dateOnly?'Ngày đơn gốc':'Chưa rõ ngày gốc'};}
 function orderTimes(){return businessOrderTime;}
-function models(ordersMode=false){const getTime=orderTimes();if(ordersMode)return state.orders.map(o=>{const p=partner(o.partnerId),reminded=!!TGReminderHistory.recent(state.reminderEvents||[],o.partnerId);return {id:o.id,name:o.title||o.code||'Đơn hàng',search:[o.title,o.code,p?.name,p?.phone].join(' '),at:getTime(o).sortAt||getTime(o).at||0,value:o.amount,debt:balance(o),overdue:!!due(o),reminded,count:1,p,o,time:getTime(o)};});
-const supplier=current==='suppliers'||current==='supplier-debts';return state.partners.filter(p=>p.type===(supplier?'supplier':'customer')).map(p=>{const os=state.orders.filter(o=>o.partnerId===p.id),open=os.filter(o=>balance(o)>0);return {id:p.id,name:p.name,search:[p.name,p.phone,p.address,...os.flatMap(o=>[o.title,o.code])].join(' '),at:Math.max(0,...os.map(o=>getTime(o).sortAt||getTime(o).at||0),Date.parse(p.updatedAt||p.createdAt||'')||0),value:os.reduce((n,o)=>n+o.amount,0),debt:os.reduce((n,o)=>n+balance(o),0),overdue:os.some(o=>!!due(o)),reminded:!!TGReminderHistory.recent(state.reminderEvents||[],p.id),count:os.length,open:open.length,p,os};});}
+function models(ordersMode=false){
+ const dateFor=orderTimes(),day=today(),owners=new Map(state.partners.map(p=>[p.id,p])),paidTotals=new Map(),byOwner=new Map(),remindedByOwner=new Map();
+ for(const p of state.payments)paidTotals.set(p.orderId,(paidTotals.get(p.orderId)||0)+p.amount);
+ const dueFor=(o,debt)=>Boolean(debt>0&&o.due&&o.due<day);
+ const owed=o=>o.cancelled?0:o.amount-(paidTotals.get(o.id)||0);
+ function reminded(pid){if(!remindedByOwner.has(pid))remindedByOwner.set(pid,!!TGReminderHistory.recent(state.reminderEvents||[],pid));return remindedByOwner.get(pid);}
+ if(ordersMode)return state.orders.map(o=>{
+  const p=owners.get(o.partnerId),debt=owed(o),time=dateFor(o);
+  return {id:o.id,name:o.title||o.code||'Đơn hàng',search:[o.title,o.code,p?.name,p?.phone].join(' '),at:time.sortAt||time.at||0,value:o.amount,debt,overdue:dueFor(o,debt),reminded:reminded(o.partnerId),count:1,p,o,time};
+ });
+ for(const o of state.orders){if(!byOwner.has(o.partnerId))byOwner.set(o.partnerId,[]);byOwner.get(o.partnerId).push(o);}
+ const type=supplierList()?'supplier':'customer';
+ return state.partners.filter(p=>p.type===type).map(p=>{
+  const os=byOwner.get(p.id)||[],sum={at:Math.max(0,Date.parse(p.updatedAt||p.createdAt||'')||0),value:0,debt:0,open:0,overdue:false};
+  for(const o of os){const t=dateFor(o),debt=owed(o);sum.at=Math.max(sum.at,t.sortAt||t.at||0);sum.value+=o.amount;sum.debt+=debt;if(debt>0)sum.open++;if(dueFor(o,debt))sum.overdue=true;}
+  return {id:p.id,name:p.name,search:[p.name,p.phone,p.address,...os.flatMap(o=>[o.title,o.code])].join(' '),...sum,reminded:reminded(p.id),count:os.length,p,os};
+ });
+}
 function badge(r){if(r.reminded)return reminderStatusBadge(r.p?.id||r.id);if(r.overdue)return '<span class="r4-badge overdue">Quá hạn</span>';if(r.debt<=0&&r.count)return '<span class="r4-badge paid">Đã thanh toán</span>';return '<span class="r4-badge neutral">Chưa nhắc</span>';}
 function action(fn,id){return fn+"('"+jsid(id)+"')";}
 function partnerRow(r){const p=r.p,supplier=p.type==='supplier',open=action(supplier?'openSupplier':'openCustomer',p.id);return '<article class="r4-row"><button class="r4-open" onclick="'+open+'"><span class="r4-avatar">'+icon('person')+'</span><span class="r4-body"><strong title="'+esc(p.name)+'">'+esc(p.name)+'</strong><span class="r4-partner-summary" title="'+(supplier?'Phải trả':'Còn nợ')+'"><span>'+(overviewDebt()?r.open:r.count)+(overviewDebt()?(supplier?' phiếu còn nợ ·':' đơn còn nợ ·'):' đơn ·')+'</span><b>'+money(r.debt)+'</b></span>'+ '</span></button><span class="r4-status">'+(supplier?(r.debt>0?'<span class="r4-badge neutral">Còn nợ</span>':'<span class="r4-badge paid">Đã thanh toán</span>'):badge(r))+'</span><details class="r4-actions"><summary aria-label="Thao tác '+esc(p.name)+'">⋮</summary><div><button class="btn" onclick="'+action('formPartner',p.id)+'">Sửa hồ sơ</button><button class="btn danger" onclick="'+action('removePartner',p.id)+'">Xóa</button><button class="btn" onclick="'+action(supplier?'formSupplierOrder':'formQuickOrder',p.id)+'">'+(supplier?'Nhập vật tư':'Tạo đơn')+'</button><button class="btn" onclick="'+action(supplier?'formSupplierPay':'formMultiPaymentFor',p.id)+'">'+(supplier?'Trả tiền':'Thu tiền')+'</button>'+(!supplier?'<button class="btn" onclick="'+action('sendDebtReminder',p.id)+'">Nhắc nợ</button><button class="btn" onclick="'+action('statement',p.id)+'">Bảng thống kê / Xuất ảnh</button>':'')+'</div></details></article>';}
@@ -118,7 +134,7 @@ function controls(q){
 root.uiR4Dropdown=(type,force)=>{
  const box=document.getElementById('tg-list-'+type),trigger=document.getElementById('tg-'+type+'-button');if(!box||!trigger)return;
  const open=force??box.hidden;const other=type==='sort'?'filter':'sort';if(open)root.uiR4Dropdown(other,false);
- box.hidden=!open;trigger.setAttribute('aria-expanded',String(open));
+ box.hidden=!open;trigger.setAttribute('aria-expanded',String(open));root.tgNavLayerChanged?.();
 };
 root.uiR4Pick=button=>{
  const {reviewChoice:key,reviewValue:value}=button.dataset;
@@ -141,10 +157,27 @@ function receiptView(){
  (!rows.length?'<p class="r4-empty">Không có khoản thu phù hợp.</p>':'')+'</div></section>';
 }
 function view(){if(receiptList())return receiptView();const c=context(),q=config(),ordersMode=current==='orders',supplier=current==='suppliers'||current==='supplier-debts',heading=c.debtRoute?'Nhắc nợ':({customers:'Khách hàng',suppliers:'Nhà cung cấp',collections:'Khách cần thu nợ',receivables:'Tổng phải thu','supplier-debts':'Công nợ nhà cung cấp',orders:'Đơn hàng'})[current];let source=models(ordersMode);if(ordersMode&&q.kind!=='any')source=source.filter(r=>r.p?.type===q.kind);if(ordersMode&&q.debt==='paid')source=source.filter(r=>!r.o.cancelled);const debtRows=source.filter(r=>r.debt>0),overdueRows=debtRows.filter(r=>r.overdue);if(c.debtRoute||overviewDebt())source=debtRows;if(c.late)source=source.filter(r=>r.overdue);const rows=selectRows(source,q);return '<section class="r4-list"><div class="r4-heading"><button class="r4-icon" aria-label="Về Tổng quan" onclick="tab(\'dashboard\')">‹</button><h2>'+heading+'</h2>'+(!compactList()?'<button class="r4-icon" aria-label="Tìm kiếm" onclick="uiR4Set(\'search\','+!q.search+')">⌕</button>':'')+(!c.debtRoute?'<button class="r4-icon" aria-label="Thêm mới" onclick="'+(ordersMode?'formQuickOrder()':"formPartner('','"+(supplier?'supplier':'customer')+"')")+'">+</button>':'')+'</div>'+(c.debtRoute?'<div class="r4-debt-tabs"><button class="'+(!c.late?'active':'')+'" onclick="uiR4DebtTab(\'all\')">Tất cả còn nợ ('+debtRows.length+')</button><button class="'+(c.late?'active':'')+'" onclick="uiR4DebtTab(\'overdue\')">Quá hạn ('+overdueRows.length+')</button></div>':'')+controls(q)+(overviewDebt()?'<p class="r4-count"><b>'+money(rows.reduce((sum,r)=>sum+r.debt,0))+'</b> · '+(supplier?'Phải trả':'Phải thu')+(rows.length!==source.length?' theo bộ lọc':'')+'</p>':'')+(supplier?'<div class="actions r4-supplier-entry"><button type="button" class="btn primary" onclick="formSupplierOrder()">+ Nhập hàng</button></div>':'')+'<p class="r4-count">'+rows.length+' / '+source.length+' bản ghi</p><div class="r4-rows">'+rows.map(r=>ordersMode?orderRow(r):partnerRow(r)).join('')+(!rows.length?'<p class="r4-empty">Không có bản ghi phù hợp.</p>':'')+'</div></section>';}
-root.uiR4Set=(key,value)=>{const active=document.activeElement,start=active?.selectionStart;config()[key]=value;render();if(key==='q'){const input=document.getElementById('r4Search');input?.focus();if(typeof start==='number')input?.setSelectionRange(start,start);}};
+root.uiR4Set=(key,value)=>{
+ config()[key]=value;
+ if(key==='q'&&modernRoutes.has(current)){
+  const existing=document.querySelector('#content .r4-list'), rows=existing?.querySelector('.r4-rows');
+  if(rows){const staged=document.createElement('template');staged.innerHTML=view();
+   const next=staged.content.querySelector('.r4-rows');
+   if(next){
+    rows.replaceChildren(...next.childNodes);
+    const counts=staged.content.querySelectorAll('.r4-count');
+    existing.querySelectorAll('.r4-count').forEach((item,i)=>{if(counts[i])item.innerHTML=counts[i].innerHTML;});
+    return;
+   }
+  }
+ }
+ render();
+};
 root.uiR4Clear=()=>{const q=config();Object.assign(q,{q:'',debt:current==='orders'?'open':'any',overdue:'any',reminded:'any',kind:'any',method:'any'});render();};
 root.uiR4DebtTab=value=>{debtTab=value;tab('debt-center');};
-const oldRender=render;render=function(...args){if(qpMode&&qpOwner!==qpCustomer()){if(qpReview&&document.querySelector('#modal.open form[onsubmit="uiQPConfirm(event)"]'))closeModal(true);qpReset();}const result=oldRender(...args);if(['customers','suppliers','collections','receivables','supplier-debts','received-month','orders','debt-center','overdue'].includes(current))document.getElementById('content').innerHTML=view();document.getElementById('overdueMenuLink')?.remove();if(current==='dashboard'){const drawings=['<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>','<circle cx="10" cy="7" r="4"/><path d="M2 21v-3a8 8 0 0 1 16 0v3M18 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 3 5"/>','<path d="M3 7h18v15H3zM4 7V4l14-2v5M15 12h7v6h-7z"/><circle cx="18" cy="15" r=".6"/>','<path d="M2 5h12v13H2zM14 10h5l3 5v3h-8"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'];document.querySelectorAll('.pilot-stats .stat').forEach((b,i)=>{if(!b.querySelector('.r4-stat-icon'))b.insertAdjacentHTML('afterbegin','<i class="r4-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+drawings[i]+'</svg></i>');});const box=document.querySelector('.recent-orders');if(box){const data=new Map(models(true).map(r=>[r.id,r]));box.classList.add('r4-recent');const list=box.querySelector('.recent-order-list');if(list)list.innerHTML=TGDashboardUI.recentOrders(state).map(r=>data.get(r.order.id)).filter(Boolean).map(r=>orderRow(r,true)).join('');}}return result;};
+const modernRoutes=new Set(['customers','suppliers','collections','receivables','supplier-debts','received-month','orders','debt-center','overdue']);
+root.tgRenderCurrentList=()=>modernRoutes.has(current)?view():null;
+const oldRender=render;render=function(...args){if(qpMode&&qpOwner!==qpCustomer()){if(qpReview&&document.querySelector('#modal.open form[onsubmit="uiQPConfirm(event)"]'))closeModal(true);qpReset();}const result=oldRender(...args); document.getElementById('overdueMenuLink')?.remove();if(current==='dashboard'){const drawings=['<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>','<circle cx="10" cy="7" r="4"/><path d="M2 21v-3a8 8 0 0 1 16 0v3M18 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 3 5"/>','<path d="M3 7h18v15H3zM4 7V4l14-2v5M15 12h7v6h-7z"/><circle cx="18" cy="15" r=".6"/>','<path d="M2 5h12v13H2zM14 10h5l3 5v3h-8"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="19" r="3"/>'];document.querySelectorAll('.pilot-stats .stat').forEach((b,i)=>{if(!b.querySelector('.r4-stat-icon'))b.insertAdjacentHTML('afterbegin','<i class="r4-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+drawings[i]+'</svg></i>');});const box=document.querySelector('.recent-orders');if(box){const data=new Map(models(true).map(r=>[r.id,r]));box.classList.add('r4-recent');const list=box.querySelector('.recent-order-list');if(list)list.innerHTML=TGDashboardUI.recentOrders(state).map(r=>data.get(r.order.id)).filter(Boolean).map(r=>orderRow(r,true)).join('');}}return result;};
 const oldSync=root.updateSyncHeader;root.updateSyncHeader=function(...args){oldSync?.(...args);const b=document.getElementById('headerSync');if(!b)return;const mode=b.dataset.mode,svg={synced:'<circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/>',busy:'<path d="M20 7v5h-5M4 17v-5h5M5 8a7 7 0 0 1 12-3l3 3M4 16l3 3a7 7 0 0 0 12-3"/>',waiting:'<path d="M7 18H5a4 4 0 1 1 1-8 6 6 0 0 1 11-2 4 4 0 0 1 3 6"/><circle cx="16" cy="17" r="5"/><path d="M16 14v3h2"/>',error:'<circle cx="12" cy="12" r="9"/><path d="M12 6v8m0 3v1"/>'}[mode]||'';b.querySelector('svg').innerHTML=svg;b.onclick=()=>{if(root.tgSyncMenuButton){root.tgSyncMenuButton.click();return;}root.showIsolatedSyncPreview('sync');};};root.updateSyncHeader();
 // UI only: this exact hotfix host has no Cloud target or authenticated session.
 root.showIsolatedSyncPreview=function(tab='devices'){
