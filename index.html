@@ -154,7 +154,7 @@ function dashboardReceiptRows(){
   return customer?[{payment,order:o,customer}]:[];
  });
 }
-function render(){const notice=document.getElementById('storageNotice');if(recordCount(state)&&notice?.textContent.startsWith('Kho hiện tại chưa có bản ghi.'))notice.style.display='none';updateQuoteInboxBadge();const modern=globalThis.tgRenderCurrentList?.();if(typeof modern==='string'){$('#content').innerHTML=modern;return;}let html='';if(current==='quote-inbox')html=quoteInboxView();if(current==='debt-center')html=debtCenterView();if(current==='recovery-search')html=recoverySearchView();if(current==='trash')html=trashView();if(current==='audit')html=auditView();if(current==='dashboard'){
+function render(){const notice=document.getElementById('storageNotice');if(recordCount(state)&&notice?.textContent.startsWith('Kho hiện tại chưa có bản ghi.'))notice.style.display='none';updateQuoteInboxBadge();const modern=globalThis.tgRenderCurrentList?.()??globalThis.tgRenderOperationList?.();if(typeof modern==='string'){$('#content').innerHTML=modern;return;}let html='';if(current==='quote-inbox')html=quoteInboxView();if(current==='debt-center')html=debtCenterView();if(current==='recovery-search')html=recoverySearchView();if(current==='trash')html=trashView();if(current==='audit')html=auditView();if(current==='dashboard'){
 const receivable=total('customer'),payable=total('supplier'),
  customersToCollect=state.partners.filter(p=>p.type==='customer'&&state.orders.filter(o=>o.partnerId===p.id).reduce((a,o)=>a+balance(o),0)>0).length,
  overdueOrders=state.orders.filter(o=>partner(o.partnerId)?.type==='customer'&&due(o)),
