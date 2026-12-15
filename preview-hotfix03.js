@@ -22,37 +22,99 @@ root.hot03AllocationChanged=function(dirty=true){const form=field();if(!form)ret
 };
 const priorDraft=activeDraftSnapshot;activeDraftSnapshot=function(){const snapshot=priorDraft(),form=field();if(snapshot&&form)snapshot.hot03={partner:form.querySelector('#multiCustomer').value,query:form.querySelector('#hot02CustomerSearch').value,amount:form.querySelector('#multiAmount').value,manual:!!form._hot03Manual,picked:[...form.querySelectorAll('[name=allocOrder]:checked')].map(e=>e.value)};return snapshot;};
 const priorRestore=restoreWorkingSession;restoreWorkingSession=async function(snapshot=readWorkingSession()){const result=await priorRestore(snapshot),form=field();if(result&&form){const saved=snapshot?.dialog?.hot03;if(saved){form.querySelector('#multiCustomer').value=saved.partner;form.querySelector('#hot02CustomerSearch').value=saved.query;form.querySelector('#multiAmount').value=saved.amount;showMultiOrders();hot03SetManual(!!saved.manual);if(saved.manual){for(const input of form.querySelectorAll('[name=allocOrder]'))input.checked=saved.picked.includes(input.value);form.querySelector('.hot03-specific').open=true;hot03AllocationChanged(false);}modalHasUnsavedInput=!!snapshot.dialog.dirty;}else{sessionStale=true;form.insertAdjacentHTML('afterbegin','<p class="session-warning">Bản nháp thu tiền dùng giao diện cũ. Đóng rồi mở lại để đối chiếu trước khi lưu. Dữ liệu chưa thay đổi.</p>');}}return result;};
-/* Use the browser's history as the single navigation stack. No ledger data in history. */
+/* One browser Back stack for routes and temporary UI; never stores ledger data. */
 if(!root.history?.pushState||!root.addEventListener)return;
-const h=root.history,session=String(Date.now())+'-'+Math.random().toString(36).slice(2);let seq=0,entry=null,applying=false,queued=false,reverting=false;
-const modalOpen=()=>!!document.querySelector('#modal.open');
-const suggestionsOpen=()=>!!document.querySelector('#hot02CustomerSuggestions:not([hidden])');
-const route=()=>({route:current,partner:selectedCustomer||null,filter:filter||''});
+const h=root.history,restored=h.state?.tgNav3,token=restored?.token||String(Date.now())+'-'+Math.random().toString(36).slice(2);
+let step=restored?.step||0,entry=restored||null,applying=false,queued=false,moving=false;
+const opened=()=>!!document.querySelector('#modal.open');
+const suggestions=()=>!!document.querySelector('#modal.open #hot02CustomerSuggestions:not([hidden])');
+const report=()=>!!document.getElementById('r42PNGViewer');
+const popover=()=>['filter','sort'].find(x=>document.querySelector('#tg-list-'+x+':not([hidden])'));
+const selection=()=>!!root.uiQPActive?.(selectedCustomer);
+const route=()=>({route:current,partner:selectedCustomer||null});
 const key=v=>v.route+'|'+(v.partner||'');
-function write(kind,depth,replace=false){const value={session,seq:++seq,kind,depth,...route()};if(replace)h.replaceState({...h.state,tgPreviewNav:value},'');else h.pushState({...h.state,tgPreviewNav:value},'');entry=value;}
-function seed(){if(!entry)write('route',0,true);}
-function navigate(){if(applying)return;seed();if(key(entry)!==key(route()))write('route',0);}
-const navTab=tab,navCustomer=openCustomer,navSupplier=openSupplier;
-function canLeave(){return !modalOpen()||closeModal()!==false;}
-tab=function(...args){if(!applying&&!canLeave())return false;const r=navTab(...args);navigate();return r;};
-openCustomer=function(...args){if(!applying&&!canLeave())return false;const r=navCustomer(...args);navigate();return r;};
-openSupplier=function(...args){if(!applying&&!canLeave())return false;const r=navSupplier(...args);navigate();return r;};
-const navRender=render;render=function(...args){const r=navRender(...args);if(!applying){seed();}return r;};
-const navModal=modal;modal=function(...args){const r=navModal(...args);if(!applying){seed();if(entry.kind==='route')write('modal',1);else if(entry.kind==='suggestions')collapse();}return r;};
-const navClose=closeModal;
-function collapse(){if(applying||queued)return;queued=true;queueMicrotask(()=>{queued=false;if(applying||!entry)return;const depth=modalOpen()?(suggestionsOpen()?2:1):0;if(depth<entry.depth)h.go(depth-entry.depth);});}
-closeModal=function(...args){const r=navClose(...args);if(r!==false)collapse();return r;};
+const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+function layers(){
+ const active=[], p=popover(), hasReport=report();
+ if(p)active.push(p);
+ if(selection())active.push('quickSelect');
+ if(opened()&&!(hasReport&&document.querySelector('#modal.open #officialReportStatus')))active.push('modal');
+ if(suggestions())active.push('suggestions');
+ if(hasReport)active.push('report');
+ return active;
+}
+function write(stack,replace=false){
+ const value={token,step:replace&&entry?entry.step:++step,...route(),stack};
+ if(replace)h.replaceState({...h.state,tgNav3:value},'');else h.pushState({...h.state,tgNav3:value},'');
+ entry=value;
+}
+function seed(){if(!entry)write([],true);}
+function schedule(){
+ if(applying||queued)return;
+ queued=true;queueMicrotask(()=>{
+  queued=false;if(applying||moving||!ready)return;seed();
+  const live=layers(),before=entry.stack||[];
+  if(key(entry)!==key(route())){write([],Boolean(sessionRestoring||before.length));for(let i=1;i<=live.length;i++)write(live.slice(0,i));return;}
+  if(same(before,live))return;
+  if(live.length<before.length&&live.every((x,i)=>x===before[i])){
+   moving=true;h.go(live.length-before.length);return;
+  }
+  const common=before.findIndex((x,i)=>live[i]!==x);
+  if(common>-1){
+   write(live.slice(0,before.length),true);
+   for(let i=before.length+1;i<=live.length;i++)write(live.slice(0,i));return;
+  }
+  for(let i=before.length+1;i<=live.length;i++)write(live.slice(0,i));
+ });
+}
+root.tgNavLayerChanged=schedule;
+const navTab=tab,navCustomer=openCustomer,navSupplier=openSupplier,navRender=render,navModal=modal,navClose=closeModal;
+function canLeave(){return !opened()||closeModal()!==false;}
+function navAction(fn,args){if(!applying&&!canLeave())return false;const result=fn(...args);schedule();return result;}
+tab=function(...args){return navAction(navTab,args);};
+openCustomer=function(...args){return navAction(navCustomer,args);};
+openSupplier=function(...args){return navAction(navSupplier,args);};
+render=function(...args){const r=navRender(...args);schedule();return r;};
+modal=function(...args){const r=navModal(...args);schedule();return r;};
+closeModal=function(...args){
+ if(saving&&!args[0])return false;
+ const wasLoading=!!document.querySelector('#modal.open #officialReportStatus');
+ const r=navClose(...args);if(r!==false){
+  if(wasLoading&&!report()&&typeof r42PreviewSequence!=='undefined')r42PreviewSequence++;
+  schedule();
+ }return r;
+};
 const closeSuggestions=root.hot02CloseSuggestions;
-root.hot02CloseSuggestions=function(...args){const r=closeSuggestions(...args);collapse();return r;};
-for(const name of ['hot02CustomerFocus','hot02CustomerTyping','hot02ClearCustomer']){const fn=root[name];root[name]=function(...args){const r=fn(...args);if(!applying&&suggestionsOpen()){seed();if(entry.kind==='modal')write('suggestions',2);}return r;};}
-root.addEventListener('popstate',e=>{const target=e.state?.tgPreviewNav;if(!entry||!target||target.session!==session)return;if(reverting){reverting=false;entry=target;return;}const prior=entry;
- if(target.seq>prior.seq&&target.kind!=='route'&&!modalOpen()){entry=target;write('route',0,true);return;}
- applying=true;
+root.hot02CloseSuggestions=function(...args){const r=closeSuggestions(...args);schedule();return r;};
+for(const name of ['hot02CustomerFocus','hot02CustomerTyping','hot02ClearCustomer']){
+ const fn=root[name];root[name]=function(...args){const r=fn(...args);schedule();return r;};
+}
+function closeTop(layer){
+ if(layer==='report'){root.r42ClosePNG?.();return true;}
+ if(layer==='suggestions'){closeSuggestions();return true;}
+ if(layer==='modal')return !saving&&closeModal()!==false;
+ if(layer==='quickSelect'){root.uiQPCancel?.();return true;}
+ if(layer==='filter'||layer==='sort'){root.uiR4Dropdown?.(layer,false);return true;}
+ return true;
+}
+root.addEventListener('popstate',e=>{
+ const target=e.state?.tgNav3; moving=false;
+ if(!entry||!target||target.token!==token)return;
+ const prior=entry;applying=true;
  try{
-  if(suggestionsOpen())closeSuggestions();
-  if(target.kind==='route'&&modalOpen()&&navClose()===false){reverting=true;h.go(target.seq>prior.seq?-1:1);return;}
-  if(key(target)!==key(route())){navTab(target.route);if(target.route==='customer-detail'&&target.partner)navCustomer(target.partner);else if(target.route==='supplier-detail'&&target.partner)navSupplier(target.partner);filter=target.filter||'';const explicit=sessionNavExplicit;sessionNavExplicit=true;try{render();}finally{sessionNavExplicit=explicit;}}
+  const samePage=key(route())===key(target),requested=samePage?target.stack||[]:[],actual=layers();
+  for(let i=actual.length-1;i>=0;i--){
+   if(actual[i]===requested[i])break;
+   if(!closeTop(actual[i])){moving=true;h.go(prior.step>target.step?1:-1);return;}
+  }
   entry=target;
+  if(!samePage){
+   navTab(target.route);
+   if(target.route==='customer-detail'&&target.partner)navCustomer(target.partner);
+   if(target.route==='supplier-detail'&&target.partner)navSupplier(target.partner);
+  }
+  // Forward navigation cannot recreate a dismissed form or a financial action.
+  if(!same(layers(),requested)||!samePage&&target.stack.length)write(layers(),true);
  }finally{applying=false;}
 });
 })(globalThis);
