@@ -36,8 +36,8 @@ const key=v=>v.route+'|'+(v.partner||'');
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 function layers(){
  const active=[], p=popover(), hasReport=report();
- if(current==='customer-detail'&&typeof customerPanels!=='undefined'&&customerPanels.get(selectedCustomer)==='payments')active.push('customerHistory');
- if(current==='supplier-detail'&&typeof supplierProfileTabs!=='undefined'&&supplierProfileTabs.get(selectedCustomer)==='payments')active.push('supplierHistory');
+ if(current==='customer-detail'&&document.querySelector('#content .tg-profile .customer-payments'))active.push('customerHistory');
+ if(current==='supplier-detail'&&document.querySelector('#content .supplier-profile .supplier-payments'))active.push('supplierHistory');
  if(p)active.push(p);
  if(selection())active.push('quickSelect');
  if(opened()&&!(hasReport&&document.querySelector('#modal.open #officialReportStatus')))active.push('modal');
