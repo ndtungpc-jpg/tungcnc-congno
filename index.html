@@ -140,18 +140,26 @@ window.addEventListener('beforeunload',e=>{if(saving){e.preventDefault();e.retur
 
 function tab(t){current=t;selectedCustomer=null;filter='';document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===(['dashboard','customers','settings'].includes(t)?t:'more')));render()}
 function table(head,rows){return `<div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}" class="empty">Chưa có dữ liệu</td></tr>`}</tbody></table></div>`}
+function dashboardReceiptRows(){
+ const month=today().slice(0,7),orders=new Map(state.orders.map(o=>[o.id,o])),customers=new Map(state.partners.filter(p=>p.type==='customer').map(p=>[p.id,p]));
+ return state.payments.flatMap(payment=>{
+  if(String(payment.id).startsWith('legacy-')||payment.date?.slice(0,7)!==month)return [];
+  const o=orders.get(payment.orderId),customer=customers.get(o?.partnerId);
+  return customer?[{payment,order:o,customer}]:[];
+ });
+}
 function render(){const notice=document.getElementById('storageNotice');if(recordCount(state)&&notice?.textContent.startsWith('Kho hiện tại chưa có bản ghi.'))notice.style.display='none';updateQuoteInboxBadge();let html='';if(current==='quote-inbox')html=quoteInboxView();if(current==='debt-center')html=debtCenterView();if(current==='recovery-search')html=recoverySearchView();if(current==='trash')html=trashView();if(current==='audit')html=auditView();if(current==='dashboard'){
 const receivable=total('customer'),payable=total('supplier'),
  customersToCollect=state.partners.filter(p=>p.type==='customer'&&state.orders.filter(o=>o.partnerId===p.id).reduce((a,o)=>a+balance(o),0)>0).length,
  overdueOrders=state.orders.filter(o=>partner(o.partnerId)?.type==='customer'&&due(o)),
  overdue=overdueOrders.reduce((a,o)=>a+balance(o),0),
  overdueCustomers=new Set(overdueOrders.map(o=>o.partnerId)).size,
- received=state.payments.filter(p=>!String(p.id).startsWith('legacy-')&&p.date?.slice(0,7)===today().slice(0,7)&&partner(order(p.orderId)?.partnerId)?.type==='customer').reduce((a,p)=>a+p.amount,0),
+ received=dashboardReceiptRows().reduce((a,r)=>a+r.payment.amount,0),
  inboxCount=quoteInboxPendingCount();
 html=`<div class="pilot-dashboard">
  <div class="pilot-heading"><div><h2>Tổng quan công nợ</h2><p class="muted">Thông tin cập nhật trên thiết bị này</p></div><button class="pilot-bell" onclick="tab('quote-inbox')" aria-label="Báo giá chờ">${lucideIcon('bell')} <span id="quoteInboxCount" aria-live="polite">${inboxCount===null?'!':inboxCount||''}</span></button></div>
  <div class="grid pilot-stats">
-  <button class="stat clickable" onclick="tab('collections')"><span>Tổng phải thu</span><strong>${money(receivable)}</strong></button>
+  <button class="stat clickable" onclick="tab('receivables')"><span>Tổng phải thu</span><strong>${money(receivable)}</strong></button>
   <button class="stat clickable" onclick="tab('collections')"><span>Khách cần thu nợ</span><strong>${customersToCollect}</strong></button>
   <button class="stat clickable" onclick="tab('received-month')"><span>Đã thu tháng này</span><strong>${money(received)}</strong></button>
   <button class="stat clickable" onclick="tab('supplier-debts')"><span>Nợ nhà cung cấp</span><strong>${money(payable)}</strong></button>
@@ -163,12 +171,12 @@ html=`<div class="pilot-dashboard">
  <div class="pilot-primary-actions"><button class="btn primary" onclick="formQuickOrder()">Tạo đơn nhanh</button><button class="btn" onclick="tab('debt-center')">${lucideIcon('message-circle')} Nhắc nợ</button></div>
 
  </div>`}
-if(current==='collections'){html=collectionView()}
+if(current==='collections'||current==='receivables'){html=collectionView()}
 if(current==='customer-detail'){html=customerDetailView(selectedCustomer)}
 if(current==='customers'||current==='suppliers'){const typ=current==='customers'?'customer':'supplier',ps=state.partners.filter(p=>p.type===typ);html=`<div class="panel"><div class="split"><h2>${typ==='customer'?'Khách hàng':'Nhà cung cấp'} (${ps.length})</h2><div class="actions"><input class="search" placeholder="Tìm tên hoặc số điện thoại..." value="${esc(filter)}" oninput="search(this.value)"><button class="btn primary" onclick="formPartner('', '${jsid(typ)}')">+ Thêm</button></div></div>${table(['Tên','Số điện thoại','Công nợ','Thao tác'],ps.filter(p=>debtSearchText(p.name+' '+(p.phone||'')).includes(debtSearchText(filter))).map(p=>`<tr><td><button class="customer-link" onclick="${typ==='customer'?`openCustomer('${jsid(p.id)}')`:`openSupplier('${jsid(p.id)}')`}">${esc(p.name)}</button>${typ==='customer'?reminderStatusBadge(p.id):''}</td><td>${esc(p.phone)}</td><td><b>${money(state.orders.filter(o=>o.partnerId===p.id).reduce((a,o)=>a+balance(o),0))}</b></td><td><button class="smallbtn" onclick="formPartner('${jsid(p.id)}')">Sửa</button><button class="smallbtn danger" onclick="removePartner('${jsid(p.id)}')">Xóa</button></td></tr>`).join(''))}</div>`}
 if(current==='supplier-debts'){html=supplierListView()}
 if(current==='supplier-detail'){html=supplierDetailView(selectedCustomer)}
-if(current==='received-month'){const ps=state.payments.filter(p=>!String(p.id).startsWith('legacy-')&&p.date?.slice(0,7)===today().slice(0,7)&&partner(order(p.orderId)?.partnerId)?.type==='customer').sort((a,b)=>b.date.localeCompare(a.date));html=`<div class="panel"><div class="split"><h2>Đã thu tháng ${today().slice(0,7)}</h2><button class="btn" onclick="tab('dashboard')">← Tổng quan</button></div>${table(['Khách hàng','Ngày','Đơn hàng','Số tiền'],ps.map(p=>{const o=order(p.orderId),pt=partner(o?.partnerId);return `<tr><td><button class="customer-link" onclick="openCustomer('${jsid(pt.id)}')">${esc(pt.name)}</button></td><td>${date(p.date)}</td><td>${esc(o?.title)}</td><td>${money(p.amount)}</td></tr>`}).join(''))}</div>`}
+
 if(current==='overdue'){const os=state.orders.filter(o=>partner(o.partnerId)?.type==='customer'&&due(o)).sort((a,b)=>a.due.localeCompare(b.due));html=`<div class="panel"><div class="split"><h2>Khách nợ quá hạn (${os.length} đơn)</h2><button class="btn" onclick="tab('dashboard')">← Tổng quan</button></div>${table(['Khách hàng','Hạn thanh toán','Đơn','Còn nợ'],os.map(o=>`<tr><td><button class="customer-link" onclick="openCustomer('${jsid(o.partnerId)}')">${esc(partner(o.partnerId)?.name)}</button></td><td>${date(o.due)}</td><td>${esc(o.title)}</td><td class="red">${money(balance(o))}</td></tr>`).join(''))}<p class="hint">Đơn chưa có hạn thanh toán không được tự coi là quá hạn.</p></div>`}
 if(current==='orders'){html=`<div class="panel"><div class="split"><h2>Danh sách đơn hàng (${state.orders.length})</h2><input class="search" placeholder="Tìm mã đơn, tên khách..." value="${esc(filter)}" oninput="search(this.value)"></div>${ordersTable(state.orders.filter(o=>(o.code+' '+o.title+' '+(partner(o.partnerId)?.name||'')).toLowerCase().includes(filter.toLowerCase())))}</div>`}
 if(current==='payments'){const editedPaymentIds=new Set(auditRows('activity').filter(a=>a.kind==='payments').map(a=>a.recordId));const ps=state.payments.filter(p=>!String(p.id||'').startsWith('legacy-')||editedPaymentIds.has(p.id)).sort((a,b)=>b.date.localeCompare(a.date));html=`<div class="panel"><h2>Lịch sử thu / chi (${ps.length})</h2><p class="hint">Ẩn giao dịch nhập từ Excel gốc; dữ liệu vẫn được giữ để tính công nợ.</p>${table(['Ngày','Đối tác / Đơn','Hình thức','Số tiền','Thao tác'],ps.map(p=>{const o=order(p.orderId),pt=partner(o?.partnerId);return `<tr><td>${date(p.date)}</td><td><b>${esc(pt?.name||'Đã xóa')}</b><div class="muted">${esc(o?.code)} · ${esc(p.note)}</div></td><td>${esc(p.method)}</td><td class="${pt?.type==='customer'?'green':'red'}"><b>${pt?.type==='customer'?'+':'−'}${money(p.amount)}</b></td><td><button class="smallbtn" onclick="formPayment('${jsid(p.id)}')">Sửa</button><button class="smallbtn danger" onclick="removePayment('${jsid(p.id)}')">Xóa</button></td></tr>`}).join(''))}</div>`}
@@ -790,7 +798,7 @@ document.addEventListener('click',e=>{
 })();
 </script><script>init().then(()=>render()).catch(err=>{document.getElementById('content').innerHTML='<p>Không thể khởi động ứng dụng: '+esc(err.message)+'</p><button class="btn" data-integrity-readonly onclick="showIntegrityReport()">Kiểm tra toàn vẹn dữ liệu</button><button class="btn" data-integrity-readonly onclick="exportIntegrityReport()">Xuất báo cáo đối soát</button>';console.error(err)});</script><script>
 let waitingAppWorker=null;
-const APP_VERSION='2.5.4';
+const APP_VERSION='2.5.5';
 let remoteAppVersion=null;
 let versionCheckBusy=false;
 async function checkAppVersion(){
