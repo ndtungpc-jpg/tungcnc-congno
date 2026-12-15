@@ -10,4 +10,34 @@
 .reminder-repeat-actions [data-repeat-continue]{background:#ffd166;color:#142638;border-color:#ffd166}
 .cloud-tools-menu .btn{position:static!important;inset:auto!important;z-index:auto!important;min-height:48px;width:100%;white-space:normal}
 @media(max-width:650px){.reminder-badge{font-size:15px}.reminder-repeat-overlay .dialog{padding:16px}.cloud-tools-menu .menu-grid{grid-template-columns:1fr}}
-\n[data-reminder-for]:empty{display:none}\n
+
+[data-reminder-for]:empty{display:none}
+
+/* Compact, customer-first reminder editor. */
+#modal .dialog:has(.tg-reminder){width:min(calc(100% - 20px),530px);padding:14px}
+#modal .dialog:has(.tg-reminder) h2{margin:0 0 9px}
+.tg-reminder{display:grid;gap:9px;min-width:0}
+.tg-reminder-balance{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px 5px 11px;background:var(--bg);border:1px solid var(--border);border-radius:9px;color:var(--fg)}
+.tg-reminder-balance b{margin-inline-start:6px;white-space:nowrap}
+.tg-reminder-close{min-width:42px;min-height:42px;padding:0!important;font-size:21px!important}
+.tg-reminder .field{gap:4px;margin:0;min-width:0}
+.tg-reminder :is(select,textarea,input:not([type=checkbox])){box-sizing:border-box;max-width:100%;min-width:0}
+.tg-reminder textarea#debtReminderDraft{min-height:104px;resize:vertical;padding:8px 9px;line-height:1.4}
+.tg-reminder-attach-row,.tg-reminder-date{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px}
+.tg-reminder-attach-row>.field:only-child{grid-column:1/-1}
+.tg-reminder-attach-row>.btn[hidden],.tg-reminder-detail[hidden],.tg-reminder [hidden]{display:none!important}
+.tg-reminder-attach-row:has(>.btn[hidden])>.field{grid-column:1/-1}
+.tg-reminder-attach-row .btn,.tg-reminder-detail .btn{min-height:42px;white-space:normal}
+.tg-reminder-attach-status{font-size:.78rem;color:var(--muted);margin-top:3px}
+.tg-reminder-attach-status:empty{display:none}
+.tg-reminder-detail{border:1px solid var(--border);border-radius:9px;padding:0 9px;background:var(--panel)}
+.tg-reminder-detail summary{min-height:43px;padding:10px 0;cursor:pointer;box-sizing:border-box}
+.tg-reminder-detail[open]{padding-bottom:8px}
+.tg-reminder-detail[open]>summary{margin-bottom:4px}
+.tg-reminder-detail .fields{gap:8px}
+.tg-reminder-detail :is(.qr-picker,.btn,.tg-reminder-detail,.tg-reminder-date){margin:5px 0 0}
+.tg-reminder #tgReminderImageOptions:not([hidden]){margin-top:6px}
+.tg-reminder-footer{position:sticky;bottom:-14px;background:var(--panel);border-top:1px solid var(--border);padding:7px 0 4px;z-index:3}
+.tg-reminder-footer .reminder-actions{margin:0;gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.tg-reminder-footer .reminder-actions .btn{min-height:44px}
+.tg-reminder-footer small{display:block;margin-top:4px;text-align:center;color:var(--muted)}
